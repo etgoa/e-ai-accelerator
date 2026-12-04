@@ -1,0 +1,49 @@
+# Session Context — `{{PROJECT_NAME}}`
+
+## Handoff Header
+
+- **Session ID:** `{{SESSION_ID}}`
+- **Repo Common ID:** `{{REPO_COMMON_ID}}`
+- **Worktree:** `{{WORKTREE_PATH}}`
+- **Branch / HEAD State:** `{{BRANCH_STATE}}`
+- **Last Actor:** `human`
+- **Last Role:** `planner`
+- **Updated At:** `{{UPDATED_AT}}`
+- **Status:** `planning`
+
+## Active Session Roster
+
+| Role | Assigned Actor | Notes |
+| :--- | :--- | :--- |
+| `architect` | `TBD` | Assign `agy`, `codex`, `copilot`, or `human` |
+| `planner` | `TBD` | Assign at session start |
+| `implementer` | `TBD` | Assign at session start |
+| `test-lead` | `TBD` | Assign at session start |
+| `reviewer` | `TBD` | Read-only review before human gate |
+| `release-approver` | `human` | Mandatory human gate for `origin` push / PR merge / deploy |
+
+## Current Goal & Scope
+
+*(Describe the active vertical slice, acceptance criteria, and out-of-scope items.)*
+
+## Completed in Last Turn
+
+- Bootstrapped project with `e-ai-accelerator` (`AGENTS.md` + `SESSION-CONTEXT.md`).
+
+## Open Questions / Blockers
+
+- None yet.
+
+## Verification Evidence
+
+- Not yet run.
+
+## Next Recommended Action
+
+- **Target Role:** `architect` / `planner`
+- **Target Actor:** `TBD`
+- **Action:** Assign the Active Session Roster and define the first slice.
+
+## Archive Pointer
+
+- No archived sessions yet (`docs/session-archive/`).

@@ -1,0 +1,269 @@
+# Session Context — `e-ai-accelerator`
+
+## Handoff Header
+
+- **Session ID:** `bootstrap-2026-12-03`
+- **Branch:** `main`
+- **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
+- **Last Actor:** `agy`
+- **Last Role:** `reviewer`
+- **Updated At:** `2026-12-03`
+- **Status:** `review_complete`
+
+## Active Session Roster
+
+| Role | Assigned Actor | Notes |
+| :--- | :--- | :--- |
+| `architect` | `agy` | Authored v1 architecture and component layout |
+| `planner` | `agy` | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
+| `reviewer` | `codex` (Phase 1) / `agy` (Phase 2) | Split review across Phase 1 and Phase 2 |
+| `implementer` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 core complete; Phase 2 (`orchestrator/`) assigned to `codex` |
+| `test-lead` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 16/16 unit tests green; Phase 2 tests & live qualification assigned to `codex` |
+| `release-approver` | `human` | Retains merge/push/global-install approval |
+
+## Current Goal & Scope
+
+Design and validate the v1 architecture for **`e-ai-accelerator`** — a full-stack end-to-end software-house multi-agent operating model (`agy`, `codex`, extensible `copilot`) covering TypeScript/React/Next.js/Node.js, Python/FastAPI/AI, PostgreSQL/Supabase/SQLite migrations, and Docker/GitHub Actions CI-CD, with zero ABAP/SAP ADT dependencies.
+
+## Completed in Last Turn
+
+- Inspected local Windows 11 ARM64 environment (`agy 1.5.23`, `codex-cli 0.173.0`, Python 3.12, Node/npm, Git) and verified existing `~/.gemini/config/mcp_config.json` and `~/.codex/config.toml` must remain untouched.
+- Bootstrapped `.gitignore`, `README.md`, `AGENTS.md`, `SESSION-CONTEXT.md`, and `docs/plans/v1-implementation-plan.md`.
+- Revised [docs/plans/v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) to **`v1.1`** addressing all 5 areas of Codex's `changes_requested` review:
+  1. **Codex hooks & trust:** Updated `codex/hooks.json.template` to `rust-v0.173.0` wrapper schema (`hooks` top-level object, `^Bash$`, `commandWindows` with `& ...; exit $LASTEXITCODE`, `onFailure: "block"`), moved ownership/hash tracking to external `manifest.json` preserving group/handler indices, scoped `config.toml` untouched to installer writes, and added preflight hook-trust + script-hash verification.
+  2. **Skills & AGENTS.md:** Targeted OS-user `~/.agents/skills/e-ai-*` (avoiding deprecated `~/.codex/skills/`), enforced no repo-duplicate overrides, and documented cumulative 32,768-byte project `AGENTS.md` budget.
+  3. **Headless approval & guardrail parity:** Mapped `requires_approval` to Codex `exit 2` / `permissionDecision: "deny"` (no bare `ask`/`allow`), added bound out-of-process `awaiting_human` approval `(task_id, attempt_id, action, destination)`, blocked all autonomous `origin` pushes, restricted `guardrails.jsonl` to metadata-only/redacted records, and required live AGY fixture verification.
+  4. **Windows capability gating & exec verification:** Added `doctor --verify-windows-dispatch` probe, `--mode assist` fallback when `workspace-write` cannot enforce on Windows, `shell=False` native binary execution, concurrent `stdout`/`stderr` draining, process-tree termination, and JSONL/`stderr`/artifact result validation (never trusting exit `0` or `-o` alone).
+  5. **Worktree & handoff concurrency:** Keyed SQLite DB by canonical common Git dir and handoff files by private Git dir/worktree root, handled detached/unborn HEAD, added sidecar locks + SHA-256 revision conflict checks + Windows sharing-violation retries, and added transactional `(attempt_id, lease_expires_at)` + crash reconciliation.
+- Revised [docs/plans/v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) to **`v1.2`** resolving all 4 remaining blockers from `Re-Review Findings (Codex)`:
+  1. **Trusted-hook install, rollback & Windows shell safety (§§5, 7):** Tail-append managed hook groups, warn on definition hash changes requiring `/hooks` re-trust, refuse `restore` if removing managed groups would shift unrelated user hook indices (unless `--force-reindex`), query live `hooks/list` in dispatch preflight, escape apostrophes (`''`) in `commandWindows`, and refuse launch on unsupported Windows shells (`cmd.exe`).
+  2. **Non-shell routes, structured approval & fulfillment (§§4, 8):** Added explicit Tool-Route Enforcement Matrix (AGY vs. Codex `^Bash$`, native sandbox + baseline diff for file tools, disabled MCP writes in headless Codex), added restricted-permission attempt-correlated `requires_approval` sidecar distinct from permanent `deny`, and split human approval into `awaiting_human` -> `approved_pending_execution` -> `done` (human external confirmation or single-use executor fulfillment + verification, keeping `origin` push permanently denied to automated executors).
+  3. **Context-bound Windows capability gating & positive enforcement (§§7–8):** Bound `capabilities.json` (both `read-only` and `workspace-write`) to full effective dispatch context fingerprints, required positive per-attempt `SessionStart` + `PreToolUse` enforcement receipts (`E_AI_ORCH_ATTEMPT_ID`) / `hook/completed`, and verified workspace artifacts against pre-attempt baselines.
+  4. **Recoverable worktree synchronization & lease fencing (§§8–9):** Added `(attempt_id, fencing_token)` DB + handoff fencing, live-process containment (`owner_pid` + `process_start_time`) before stale-lease takeover, 3-way durable `pending_handoff_sync` reconciliation (`expected_old_hash` vs. `intended_new_hash` vs. `conflict`), and test cases for late publish, stale live worker, and post-replace crash recovery.
+- Revised [docs/plans/v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) to **`v1.3`** resolving the remaining gaps from `Re-Review #2 Findings (Codex)`:
+  1. **Coordinate definition-hash verification (§7):** Added explicit SHA-256 definition verification at recorded `(event, group_index, handler_index)` before updating/removing managed hook groups.
+  2. **Pre-execution controls & verified tool inventory (§§4, 7, 8):** Replaced post-attempt diff gap claims with verified pre-execution controls (`network_access=false` denial probe, live `codex app-server` tool/MCP inventory refusal for write-capable/external MCPs, worktree secret-file pre-scan, and explicit `read_isolated` out-of-tree sentinel probe disallowing unattended headless exec when same-user profile reads are not blocked).
+  3. **Trusted engine-originated enforcement channel (§§4, 7, 8):** Removed tool-writable `E_AI_ORCH_*` receipt/request file paths; switched managed headless Codex dispatch to parent-child `codex app-server` RPC binding `hook/completed` and `[E-AI-APPROVAL-REQUIRED ...]` structured reasons solely to `(thread_id, turn_id)` and the verified `PreToolUse` handler key (plus negative forgery tests).
+  4. **Fenced post-expiry reconciliation & serialized worktree lock (§§8–9):** Serialized normal publication and `handoff reconcile` under `.SESSION-CONTEXT.md.lock`, gave `handoff reconcile` its own SQLite fenced recovery claim `(recovery_owner_id, recovery_fencing_token)` + CAS after confirming old worker tree death, and added tests for post-expiry pre/post-replace crashes and paused-publisher fencing.
+- Revised [docs/plans/v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) to **`v1.4`** resolving the remaining blockers and polish items from `Re-Review #3 Findings (Codex)`:
+  1. **Sibling-handler protection on rollback (§§7, 9):** Before deleting a whole hook group during `restore`, verifies every handler in that group is manifest-owned (preserving user-added sibling handlers), with a dedicated rollback test fixture.
+  2. **Unconditional fail-closed read isolation + thread-pinned MCP & non-MCP route verification (§§4, 7, 8, 9):** Removed non-sensitive-repo carve-outs; unattended headless dispatch unconditionally requires verified `read_isolated == true` OR verified `credential_free_context == true`. Preflight paginates `mcpServerStatus/list` by `threadId` (`nextCursor`), disables non-MCP plugins/routes (`browser`, `computer-use`, `web_search`, etc.), and refuses dispatch whenever their absence cannot be positively established on that thread.
+  3. **Unambiguous `HookRunSummary` attribution & strict decision-bearing status (§§4, 8, 9):** Replaced the nonexistent `hooks/list` `key` field with `HookRunSummary` mapping `(id, eventName, sourcePath, displayOrder, status)` resolved on the same thread, enforced unique run `id` + 1-to-1 ordered shell-call pairing + verified successful `SessionStart` + decision-bearing `PreToolUse` statuses, and added negative tests for wrong handler, wrong call/thread, and failed startup.
+  4. **Paused-publisher lock distinction (§9):** Added separate test cases for publishers paused *before* `.SESSION-CONTEXT.md.lock` vs. *while holding* `.SESSION-CONTEXT.md.lock`.
+- Revised [docs/plans/v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) to **`v1.5`** resolving the single remaining Item 3 blocker from `Re-Review #4 Findings (Codex)`:
+  1. **Exact version-pinned `tool_use_id` attribution (§§4, 8, 9):** Removed all ordered-pairing logic; required exact version-pinned matching between the `tool_use_id` suffix parsed from `PreToolUse` `HookRunSummary.id` (`rust-v0.173.0` `events/common.rs`) and the engine's authoritative call ID on that `(threadId, turnId)` (covering allowed and blocked calls), refusing unparseable/unmatched calls with zero approval requests emitted, and adding tests for equal-count wrong-call substitution and reversed completion order.
+  2. **Pre-thread override ordering (§8):** Explicitly applies runtime overrides before thread creation (or re-verifies the final thread after any config change and before its first turn), keeping `--mode assist` active until live disposable-fixture qualification succeeds.
+- **Implemented Phase 1 (Core Accelerator) per `v1.5`:**
+  - `shared/`: `ENGINEERING_PLAYBOOK.md`, `ROLES_AND_HANDOFFS.md`, `FULLSTACK_KNOWLEDGE_BASE.md`, `DOMAIN_INDEX.md`, `MCP_REGISTRY.md`, `MEMORY.md`, `DECISIONS.md` (ADR-001..ADR-005), `BUDGET.md`, `TEAM_MEMORY.md`, `personal/.gitkeep`.
+  - `skills/e-ai-*`: 6 canonical `SKILL.md` bundles (`e-ai-session-handoff`, `e-ai-architecture-review`, `e-ai-fullstack-implement`, `e-ai-test-and-verify`, `e-ai-pr-release-gate`, `e-ai-project-bootstrap`).
+  - `guardrails/`: `policy.json`, `core.py` (metadata-only `guardrails.jsonl`, `action_hash`, all `origin` pushes denied), `adapters.py` (AGY camelCase JSON + Codex `rust-v0.173.0` wire contracts), `attribution.py` (exact version-pinned `tool_use_id` `HookRunSummary` verifier).
+  - `agy/` & `codex/`: native AGY plugin (`plugin.json`, `rules/AGENTS.md.template`, plugin-root `hooks.json.template`, `hooks/run_hook.py`) and Codex assets (`AGENTS.md.template`, `rust-v0.173.0` `hooks.json.template` with `commandWindows` apostrophe escaping + `onFailure: "block"`, `hooks/run_hook.py`, `MCP_SETUP.md`).
+  - `templates/project/` & `scripts/`: `AGENTS.md.template`, `SESSION-CONTEXT.md.template`, `init_project.py` (traversal-safe, safe merge, `.gitignore` audit), `init-project.ps1`, `init-project.sh`.
+  - `onboarding/`: `installer.py` (isolated `--home` support, backups, coordinate + definition-hash + sibling-handler-safe `restore`, `~/.agents/skills/` target, `config.toml` untouched, `doctor --report`), `setup/update/restore/setup-orchestrator` (`.ps1` & `.sh`), `README.md`.
+  - `tests/`: `test_guardrails.py`, `test_installer.py`, `test_repo_integrity.py` — **`python -m unittest discover -s tests -v`: Ran 16 tests in 1.008s, OK**.
+- Verified `python onboarding/installer.py install --dry-run` (exit 0) and `python onboarding/installer.py doctor --report` (exit 0, noted `.\onboarding\setup.ps1` blocked by local PowerShell execution policy and `windows_shell` reports WindowsApps `pwsh.EXE`). Zero live files in `~/.gemini/`, `~/.codex/`, or `~/.agents/` were modified.
+- **Applied all 3 Phase 1 hardening fixes per Codex's Phase 1 findings:**
+  1. `onboarding/installer.py`: replaced wholesale `shutil.rmtree` with per-file manifest ownership (`_collect_skill_files`, `_sync_managed_files`, `_remove_managed_files`) for `skills/e-ai-*` and `agy/plugin/` (refusing pre-existing unmanaged or externally modified files, preserving user-added sibling files inside plugin/skill dirs on `restore`), and fixed `doctor --verify-windows-dispatch` to import from `--root` (`acc_root`).
+  2. `guardrails/core.py` & `guardrails/adapters.py`: updated `format_approval_marker` to require a full 64-char SHA-256 `action_hash` and validated `^[A-Za-z0-9_.:-]{1,96}$` tokens, and restricted `_normalize_destination` so raw URLs/credentials/paths are never echoed (`git:remote` fallback).
+  3. `guardrails/attribution.py`: consolidated onto the live `codex-cli 0.173.0` wire format (`pre-tool-use:<displayOrder>:<sourcePath>:<tool_use_id>`, `sessionStart`/`preToolUse`, `run.entries` feedback, `rawResponseItem/completed` call IDs, full 64-char marker validation).
+  4. `tests/test_installer.py` & `tests/test_guardrails.py`: added per-file ownership/conflict/preservation tests and live-wire attribution/sanitization tests (`32/32` tests passing).
+
+## Next Recommended Action
+
+- **Target Role:** `release-approver`
+- **Target Actor:** `human`
+- **Action:** v1 (Core Accelerator + Assist-Mode Orchestrator) is `review_complete` (`37/37` tests passing; zero live `~/.gemini`, `~/.codex`, or `~/.agents` mutations). Ready for human release-gate actions:
+  1. Configure git `user.name` / `user.email`, commit the v1 baseline on `main` (and push/open PR on `etgoa/e-ai-accelerator` when ready).
+  2. When ready to install globally, run `python onboarding/installer.py install --root "C:\Users\Thiago Oliveira\git\e-ai-accelerator"` and run `/hooks` inside Codex CLI to trust the managed hooks.
+  3. Keep `--mode assist` as the active default; schedule unattended headless dispatch (production-context app-server dispatch, active worker-tree takeover, registered single-use executor, ancestor symlink/junction installer containment, and live AGY hook fixtures) as a future Phase 3 / v1.1 milestone.
+
+---
+
+
+## Review Findings (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `changes_requested`. Revise the hook trust and approval design and qualify Windows dispatch before implementation.
+- **Evidence:** Ran the installed `codex-cli 0.173.0` on Windows ARM64 with a disposable `CODEX_HOME`, a Git fixture with spaces in its path, and a loopback Responses API fixture that supplied a harmless tool call. No live Codex or AGY configuration was changed or credentials used. Version-specific source references below use the `rust-v0.173.0` tag at `1920a2494b8717bb64337a9b49a3fac4af586109`.
+
+### 1. Codex hooks and trust
+
+- The installed app server's `hooks/list` parsed the fixture `$CODEX_HOME/hooks.json` and reported all four handlers as enabled and untrusted, with per-handler keys and SHA-256 hashes. The file shape is `{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"…"}]}],"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":"…"}]}],"Stop":[{"hooks":[{"type":"command","command":"…"}]}]}}`. Optional top-level `description` is supported. Event names sit inside `hooks`. Avoid custom tag fields and use an external ownership manifest. Preserve group and handler positions where possible because indices contribute to trust keys. Use `commandWindows` for Windows-specific launch syntax. Hooks use the session shell when available. With no session shell, the Windows fallback is `%COMSPEC% /C` or `cmd.exe`. On this host, a quoted executable without the PowerShell call operator failed. A `commandWindows` invocation with `&` and `exit $LASTEXITCODE` worked with spaces in all paths. [File schema](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/config/src/hook_config.rs) · [Handler schema](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/protocol/src/hooks.rs)
+- The Windows fixture matched `^Bash$` for `exec_command` and skipped the competing raw-name matcher. Use a case-sensitive regex such as `^Bash$`. The raw names `shell`, `shell_command`, and `exec_command` do not match that hook name. `SessionStart` matches sources such as `startup` and `resume`. Omit a matcher for `Stop`. [Tool naming](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/tools/hook_names.rs) · [Unified exec mapping](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs)
+- Stdin has `session_id`, `transcript_path` (nullable), `cwd`, `hook_event_name`, `model`, and `permission_mode` for all three. `SessionStart` adds `source`. `PreToolUse` adds `turn_id`, `tool_name`, `tool_input`, `tool_use_id`, and optional `agent_id` and `agent_type`. `Stop` adds `turn_id`, `stop_hook_active`, and nullable `last_assistant_message`. The live fixture captured all three event shapes with the shell text in `tool_input.command` and no optional agent fields. Decode `tool_input` by tool and treat it and transcripts as sensitive. [Wire structs](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/schema.rs)
+- The trusted app-server fixture confirmed both plain-text and JSON startup context, exit 2 with stderr and exit 0 with JSON for tool denial and stop continuation, and a second stop callback with `stop_hook_active: true`. A launch-command failure with `onFailure: "block"` blocked startup, while the turn still reported completed. For synchronous, trusted hooks, exit 0 with no output is neutral. `PreToolUse` can exit 2 with a nonempty stderr reason or exit 0 with JSON `hookSpecificOutput` containing `hookEventName: "PreToolUse"`, `permissionDecision: "deny"`, and nonempty `permissionDecisionReason`. Bare `ask` and bare `allow` are unsupported by that event. `Stop` exit 2 with a nonempty stderr prompt, or exit 0 with `{"decision":"block","reason":"…"}`, asks Codex to continue the turn. Check `stop_hook_active` and bound retries. `SessionStart` exit 0 accepts plain-text context or JSON `hookSpecificOutput.additionalContext`. Exit 2 is a failure there. Use `onFailure: "block"` where supported for enforcement hooks and verify failures separately from missing or untrusted hooks. [PreToolUse](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/events/pre_tool_use.rs) · [Stop](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/events/stop.rs) · [Output parser](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/engine/output_parser.rs)
+- `/hooks` is the interactive review and enable/disable surface. The tagged TUI writes trust hashes under `hooks.state` in user config. Applying the same state in the disposable home changed the installed app-server listing to trusted and the hooks executed with trust enforcement active. The interactive screen was source-reviewed. Scope “config.toml untouched” to installer writes and document the user-driven Codex trust write. Project trust and hook trust are separate. New or modified hooks may be skipped. Headless dispatch must check required handlers are installed, enabled and trusted, then refuse dispatch if any are missing. Do not ship a hook-trust bypass. Treat executable/script integrity as a separate manifest check. [Official hook guide](https://developers.openai.com/codex/hooks) · [TUI trust writes](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/tui/src/hooks_rpc.rs)
+
+### 2. Skill discovery and configuration
+
+- The actual provider input showed two `collision-probe` skills with distinct descriptions from `$CODEX_HOME/skills` and repo `.agents/skills` in the same catalog, with zero skill config entries. Same names do not imply override. Use unique stable names and test physical-path duplicates separately. The tagged loader resolves deprecated `$CODEX_HOME/skills`, then OS-user `~/.agents/skills` within the user layer, with repo `.agents/skills` roots added separately along the repo-to-cwd chain. It deduplicates roots by path. Prefer the supported OS-user location for new installs. Respect existing path-based disable settings and leave user TOML alone. The OS-user directory is distinct from `CODEX_HOME` and was source-verified only to avoid adding a skill to the live profile. [Discovery roots](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/ext/skills/src/host_roots.rs)
+
+### 3. AGENTS.md precedence and byte budget
+
+- The actual prompt contained global guidance, repo-root guidance and nested guidance in that order when dispatched with the nested cwd. The nested `AGENTS.override.md` suppressed same-directory `AGENTS.md`. The tagged loader prefers a nonempty global override as well. Project lookup walks root to cwd and considers configured fallback filenames after the override and regular file. Dispatching at root does not preload every subtree's guidance. Explicitly untrusted projects skip project guidance in the tagged loader.
+- The CLI reported truncating a 32,782-byte root file to **32,768 bytes** and skipping nested guidance when the budget was exhausted. Global guidance still appeared and the CLI explicitly reported that the limit applies only to project files. Keep the repository's <4 KB authoring convention and describe the default as a configurable cumulative project-file budget, with global and thread guidance separate. [Project loader](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/agents_md.rs) · [Global loader](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/codex-home/src/instructions/mod.rs)
+
+### 4. Windows sandbox and exec capture
+
+- `codex exec -C <directory with spaces> -s read-only|workspace-write --json -o <file with spaces>` parsed and ran under `[windows] sandbox = "unelevated"`. With the PATH-selected WindowsApps PowerShell, `read-only` shell launch failed with `CreateProcessAsUserW failed: 5 (Access is denied.)`. Removing WindowsApps from the fixture child PATH selected inbox Windows PowerShell. It launched and both fixture writes were denied. `workspace-write` emitted `windows unelevated restricted-token sandbox cannot enforce split writable root sets directly; refusing to run unsandboxed` and neither write landed in the nested short-path fixture. The full-path repo-root fixture launched inbox PowerShell, but both writes failed with access denied, including with temp roots excluded. Require a host-specific in-tree write and out-of-tree denial smoke test before enabling implementer dispatch. Keep dispatch blocked where the requested runtime policy cannot be enforced. [Windows policy compatibility checks](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/sandboxing/src/windows.rs)
+- CLI exit 0 and a populated `-o` file were observed despite tool failures. Use `--json` for streamed JSONL and separately capture stderr. Track failed/blocked tools, terminal turn state, and expected task artifacts before marking completion. A rejected launch may be visible on stderr without a command item in JSONL. The app-server exposes structured `hook/completed` notifications. Exec JSONL did not expose the startup-block event in the failure probe. Use `-o` only for final text. `--output-schema` shapes final model output and does not validate execution. Use a per-attempt output path, drain both streams concurrently and terminate the Windows process tree on timeout. Make approval behavior explicit for headless dispatch and route approval out of process.
+
+### 5. Path, handoff, concurrency, and guardrail parity
+
+- A disposable linked-worktree test showed separate top-level directories, distinct private Git dirs, one common Git dir, and independent handoff files. A detached worktree returned exit 1 from `git symbolic-ref -q --short HEAD`. Key repo-wide queues by canonical common Git dir and key handoff ownership by private Git dir/worktree identity. Define policy for detached and unborn HEAD, branch switches, and moved worktrees. Validate identity and the expected handoff revision under lock before replacing the file.
+- Pass CLI args as argv with `shell=False` and prefer the native Windows executable over a `.cmd` shim. Treat hook commands separately as shell strings. Test long paths, spaces, Unicode, CMD metacharacters, case aliases, junctions, UNC paths and WSL/native boundaries. Compare resolved path components and reject write paths that escape the expected root. A Windows fixture confirmed that atomic replacement fails while a reader holds the destination without delete sharing and succeeds once it closes. Use stable sidecar locks, bounded sharing-violation retries, a same-directory temp file and atomic replace. Keep the lock off the file being replaced. Detect edits from tools or humans that do not take the lock with an expected hash and an explicit conflict path.
+- WAL serializes DB writers but cannot make a Markdown replace part of the same transaction. Claim tasks transactionally with an attempt ID and lease, make result recording idempotent, and reconcile interrupted DB/file updates. Avoid holding a lock over a model call. Test two dispatchers, a stale lease, a sharing violation, and a process killed between DB commit and handoff replacement.
+- Treat the shared policy as common decisions with adapter-specific enforcement. Codex `PreToolUse` cannot represent AGY's proposed native `ask`. Turn an approval-required action into a blocked task, bind human approval to the exact action, destination and attempt, and revalidate before release. An allow result leaves native controls in force. Cover edit, process-input, app/MCP write and external release routes as applicable. Shell regexes alone do not cover release, destructive changes or secret access through scripts or alternate tools. Match the repository's no-autonomous-push rule for any origin branch. Avoid recording raw shell arguments, tool inputs or transcripts in the audit log. Verify AGY contract and equivalent outcomes in separate live fixtures before claiming parity.
+
+**Next action for `agy` (planner):** Revise the plan to cover trusted-hook installation and updates, headless approval handling, Windows capability gating, and recoverable worktree synchronization. Keep v1 implementation pending the updated review.
+
+---
+
+## Re-Review Findings (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `changes_requested`. The v1.1 direction addresses the original findings. Four contracts still need to be explicit before implementation.
+- **Evidence:** Focused plan review against the four checklist items and the prior Windows `codex-cli 0.173.0` fixture results recorded above.
+
+1. **Trusted-hook installation and updates (§§5, 7).** The wrapper, `^Bash$`, matcherless `Stop`, and `onFailure: "block"` for enforcement align with the prior probe. Stable coordinates preserve the trust key on idempotent updates. A changed command or matcher can still change the trust hash at the same index, and removing a managed group can shift unrelated hook keys. Specify that changed definitions require fresh interactive trust and that restore preserves unrelated coordinates or stops on conflict. Use effective `hooks/list` for the actual dispatch context rather than inferring trust from stored hashes alone. The PowerShell command worked in the PowerShell fixture. Define safe rendering for literal paths with apostrophes and refuse hook launch on an unsupported shell, since `commandWindows` selects by OS and the session can use CMD.
+2. **Headless approval and guardrail parity (§§4, 8).** The deny mapping, prohibition on autonomous origin pushes, metadata-only audit, and separate AGY live verification are sound. The sample still wires only `^Bash$` while the plan claims file and MCP write coverage. Specify which non-shell routes receive policy evaluation, which native controls cover them, and which routes are disabled in managed dispatch. Give the orchestrator a structured, attempt-correlated approval request that distinguishes `requires_approval` from a hard deny without persisting raw hook input in general logs. The state diagram currently goes directly from approval to `done`. Keep a pending action open until the human performs it or an authorized executor consumes the exact approval once and verifies the result. The absolute origin-push deny must remain in force for automated executors.
+3. **Windows capability gating and result verification (§§7–8).** In-tree write plus out-of-tree denial and the assist fallback address the observed sandbox failure. Bind the passing probe to the effective dispatch context, including the CLI build, shell, sandbox and writable roots. Treat missing or mismatched evidence as unqualified and apply the appropriate capability check to read-only dispatch as well. The prior startup-block fixture reported a completed turn and exec JSONL did not expose the decisive hook event. Require a positive per-attempt enforcement signal, for example structured app-server hook status or an equivalent correlated receipt. Treat missing signals as blocked or indeterminate even if a final message or pre-existing artifact is present. Check artifacts against the attempt baseline.
+4. **Recoverable worktree synchronization (§8).** Common/private Git identities, sidecar locking, revision checks and bounded sharing retries are the right primitives. Fence heartbeat, completion and handoff publication against the current attempt ID so a worker that lost its lease cannot publish after reassignment. Recovery must also address a still-running process before another attempt writes the same worktree. Define the durable pending-sync record with target identity, expected old hash and intended new hash. On replay, retry only against the old hash, acknowledge an already-installed new hash, and surface any other revision as a conflict. Add acceptance cases for late results and a crash after file replacement but before clearing pending sync, alongside the existing pre-replacement case.
+
+---
+
+## Re-Review #2 Findings (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `changes_requested`. The hook-installation blocker is closed at plan level. Three gaps remain in the managed-dispatch contracts.
+- **Evidence:** Focused review of v1.2 against the final checklist and prior Windows `codex-cli 0.173.0` fixture results. The revised plan was reviewed without implementing or running its proposed components.
+
+1. **Trusted-hook installation, rollback, and shell safety (§§5, 7) — resolved at plan level.** Tail append, external ownership and hash tracking, explicit re-trust on changed effective definitions, conflict-stop restore, live trust lookup, literal apostrophe escaping, and refusal on unsupported Windows shells cover the requested behavior. Use the manifest definition hash to confirm ownership at the recorded coordinate before modifying or removing a group. The plan already calls for live verification of the Windows hook launch.
+2. **Non-shell routes and approval fulfillment (§§4, 8) — partially resolved.** The structured request distinguishes approval from hard denial, and `approved_pending_execution` makes verified fulfillment a separate step. The route matrix still says sandboxing, a post-attempt diff, and a human gate close script and interactive-stdin gaps. A diff cannot show a sensitive read or prevent an external side effect. The Windows write probes do not establish either kind of denial. Define which pre-execution controls prevent protected reads and unauthorized outbound actions in managed execution. Keep routes without verified controls disabled, and verify that the managed tool inventory actually excludes write-capable MCP tools before dispatch.
+3. **Context-bound qualification and positive receipts (§§7–8) — partially resolved.** Both policy modes are gated, evidence expires, and artifacts are checked against a baseline. The plan passes the receipt and request paths in environment variables without establishing that the managed process and its tools cannot write those files. An owner-only ACL protects against other users and does not by itself separate the hook from a same-user tool process. Require engine-originated events bound to the actual dispatched thread and turn, or a receipt/request channel writable by the trusted producer and outside the managed tool's write authority. Test that a managed tool cannot supply evidence accepted as a successful hook run or approval request. Treat unavailable evidence as blocked or indeterminate.
+4. **Worktree synchronization and lease fencing (§§8–9) — still blocked.** The three hash branches and stale-worker containment address the original design. The specified reconciler still re-checks the originating active lease, and `clear_pending_sync` requires that lease to be unexpired. A crash followed by lease expiry therefore leaves no eligible actor to finish reconciliation, even when the file already has the intended hash. Give a reconciler its own fenced recovery claim after confirming the old process tree is gone, and serialize takeover with file replacement under the same worktree lock. Clear pending sync with a compare-and-set on the recovery claim and sync ID. Cover crashes before and after replacement once the original lease expires, and a live publisher paused between its lease check and replacement.
+
+---
+
+## Re-Review #3 Findings (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `changes_requested`. Items 1 and 4 are resolved at plan level. Items 2 and 3 still need explicit fail-closed contracts.
+- **Evidence:** Focused review of v1.3 against the final checklist, prior live Windows fixtures, and the tagged app-server protocol. No v1 code or live configuration changed.
+
+1. **Coordinate definition-hash verification — resolved at plan level.** The plan verifies the recorded coordinate and definition hash before mutation and stops on conflict. When removing a whole group, verify that it contains only managed handlers so a user-added sibling survives. The existing conflict and rollback fixtures are the right place to cover that case.
+2. **Pre-execution controls and inventory — blocker.** The matrix promises every managed route has verified containment, but explicitly permits a failed read-isolation probe outside “credential-sensitive repos/untrusted inputs.” A clean worktree or trusted input does not isolate same-user profile credentials. Require read isolation for any unattended dispatch with protected material reachable, or require a verified credential-free isolated execution context. Also pin inventory to the actual thread before its first turn. The tagged `mcpServerStatus/list` supports `threadId` and pagination and covers MCP inventory. It does not establish the complete active tool and plugin set. Explicitly disable routes outside that inventory or refuse dispatch when their absence cannot be established. [MCP protocol](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/mcp.rs)
+3. **Engine-originated enforcement — blocker.** Private app-server RPC and discarding matching text from tool output resolve the writable-file issue. The installed fixture and tagged `HookRunSummary` expose a run `id`, `eventName`, `sourcePath`, `displayOrder`, and `status`, with no `hooks/list` handler `key` field. Specify how the preflight entry from the same thread is mapped unambiguously to those fields and, for `PreToolUse`, to each dispatched shell call. Require a successful verified startup run and the appropriate decision-bearing status for each applicable call. A `hook/completed` notification alone can report a failed or blocked run. Reject ambiguous or missing attribution and cover a genuine event from the wrong handler or call in the negative test. [Hook event protocol](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/hook.rs)
+4. **Fenced post-expiry reconciliation — resolved at plan level.** The independent recovery claim, dead-worker check, shared worktree lock, and CAS close the previous expired-origin lease dead end. The tests should distinguish a publisher paused before acquiring the lock, which can be fenced by takeover, from one paused while holding the lock, which must release it or exit before takeover can proceed.
+
+---
+
+## Re-Review #4 Findings (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `changes_requested`. Items 1, 2, and 4 are resolved at plan level. Item 3 still relies on order where exact call identity is required.
+- **Evidence:** Reviewed v1.4 against the final checklist, the prior live Windows fixture, and tagged `rust-v0.173.0` source. No new implementation or runtime qualification was performed.
+
+1. **Sibling-handler preservation — resolved.** Restore verifies all handlers are manifest-owned before deleting the whole group. The dedicated fixture covers a user-added sibling.
+2. **Read isolation and thread-pinned inventory — resolved at plan level.** Unattended dispatch now requires positive read-isolation or credential-free-context evidence, independent of repository classification. MCP pagination is tied to the dispatched thread, and unverified non-MCP exclusions cause refusal. Apply runtime overrides before thread creation or re-verify the final thread after configuration changes and before its first turn. Use the disposable fixtures to qualify the actual runtime. Until qualification succeeds, the assist fallback applies.
+3. **Hook attribution — blocking correction.** The same-thread handler tuple and startup/decision status rules address handler identity and execution outcome. But §§4 and 8 still specify ordered pairing and §9 rejects count mismatches without requiring exact call-ID matches. Equal counts and unique run IDs do not prevent a misbinding if two calls complete out of order. The installed fixture showed `PreToolUse` run IDs ending in the tool-use ID, and the tagged engine appends the exact `tool_use_id` to the run ID. Require an exact version-pinned comparison with the engine's authoritative call ID for that thread/turn, including blocked calls. Refuse when the call ID cannot be established. Test equal-count wrong-call substitution and reversed completion order, with zero approval requests emitted for unmatched calls. [Tagged run ID construction](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/events/common.rs)
+4. **Paused-publisher distinction — resolved.** The plan tests both pause points. A publisher waiting for the lock must recheck its fence after takeover. A publisher holding the lock still excludes takeover until release or confirmed termination.
+
+---
+
+## Re-Review #5 Findings (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `review_complete`. No remaining plan-level blockers in the v1.5 focused checklist.
+- **Exact call attribution (§§4, 8):** The plan requires an exact match between the version-pinned `tool_use_id` in the managed `PreToolUse` run ID and the engine's authoritative call ID on the same thread and turn, for allowed and blocked calls. Unparseable or unmatched events stop attribution and generate zero approval requests. This closes the order-based misbinding identified in v1.4 and agrees with the tagged run-ID construction. [Tagged source](https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/hooks/src/events/common.rs)
+- **Regression coverage (§9):** The planned tests cover equal-count wrong-call substitution, reversed completion order, and unparseable or missing authoritative IDs. They retain checks for wrong handler, thread or turn, reused run IDs, and failed startup.
+- **Pre-thread configuration (§8):** The plan applies the runtime overrides before creating the thread or re-verifies the final thread after a configuration change and before its first turn. Assist remains the fallback until the disposable live qualification succeeds.
+- **Verification boundary:** This verdict closes the design review. Live qualification still must establish an independent engine source for authoritative IDs on allowed and blocked calls, verify the effective thread configuration, and confirm the planned failure behavior. This re-review used the existing Windows evidence and added no v1 code.
+
+---
+
+## Phase 1 Review & Phase 2 Handoff (Codex)
+
+- **Actor:** `codex`
+- **Role:** `reviewer` (Phase 1), `implementer` and `test-lead` (Phase 2)
+- **Date:** `2026-12-03`
+- **Phase 1 Review Verdict:** 16/16 baseline tests passed. Phase 1 is suitable as input to assist-mode integration. The following findings block live managed use or can cause loss of unrelated user files. Phase 1 source was left intact.
+
+1. **Installer ownership gap.** `onboarding/installer.py::_copy_skills` replaces any same-named `e-ai-*` directory. Restore removes manifest-listed skills and the AGY plugin tree wholesale. A pre-existing same-name skill or an unrelated file added afterward lacks the hook-coordinate ownership protection. Add conflict and preservation fixtures before installing into a live profile.
+2. **Live hook wire mismatch.** `guardrails/attribution.py` tests accept a synthetic `pre_tool_use:...` identifier and top-level reason strings. Installed Codex emits `pre-tool-use:<displayOrder>:<sourcePath>:<tool_use_id>`, lower camel-case event names, and approval feedback under `run.entries`. The Phase 2 probe uses the actual envelope and independently sourced `rawResponseItem/completed` call IDs. Consolidate the two verifiers before production integration.
+3. **Approval metadata and binding.** `guardrails/core.py::format_approval_marker` truncates the action digest to 16 hex digits. `_normalize_destination` also forwards a raw Git destination token that can contain user information. Use a complete, validated binding and redact or reject user information before displaying any marker. The synthetic probe used a fixed marker without user data.
+
+- **Phase 2 deliverables:** Added the stdlib orchestrator CLI, worktree-specific roster and task state on a repo-wide SQLite store, fenced assist claims, guarded handoff publication and reconciliation, and binding/single-consumption logic for human fulfillment. Added a private Codex app-server adapter for live qualification and exact call attribution, and `doctor --verify-windows-dispatch`. All 28 tests pass. A separate CLI smoke test created a disposable roster and task and confirmed that an exec request falls back to assist without claiming the task.
+- **Live Windows qualification:** Ran the doctor on installed Windows ARM64 `codex-cli 0.173.0` with disposable profiles and a loopback synthetic provider. Both policy runs verified exact IDs for one allowed call and one blocked call, thread-pinned `mcpServerStatus/list` with empty inventory, and effective configuration showing the selected non-MCP plugins and web search disabled. The read-only fixture launched inbox PowerShell and denied the in-tree and out-of-tree writes, the synthetic out-of-tree sentinel read, and the local network probe. Under workspace-write the shell never launched, so write/read/network isolation were unqualified for that mode. The network probe tested only a local endpoint and no real credentials were accessed. No live Codex or AGY configuration was modified.
+- **Remaining Phase 2 work:** The doctor records disposable-fixture evidence only. The CLI routes all exec requests to assist. Production-context app-server dispatch, active worker-tree takeover for unattended attempts, automatic hook-to-task approval routing, and a registered single-use executor remain unwired. Human confirmation checks a locally visible Git ref and object ID. It does not independently attest remote state. AGY/Copilot remain assist-only. Review this as a partial Phase 2 handoff, with production authorization and qualification still open.
+
+---
+
+## Phase 2 Review Findings (AGY)
+
+- **Actor:** `agy`
+- **Role:** `reviewer` (Phase 2)
+- **Date:** `2026-12-03`
+- **Verdict:** `changes_requested`. Solid assist-mode foundation; `python -m unittest discover -s tests -v` verified `28/28` passing in `4.006s`. Stabilization fixes are needed in both Phase 1 and Phase 2 before live profile installation or unattended dispatch.
+- **Acceptance of Codex Phase 1 Findings:** All 3 Codex Phase 1 findings are valid and accepted:
+  1. **Installer ownership:** `onboarding/installer.py::_copy_skills` and `restore_installation` must enforce per-file manifest ownership checks (not wholesale `rmtree`) for `skills/e-ai-*` and `agy/plugin/`.
+  2. **Live wire consolidation:** Consolidate `guardrails/attribution.py` onto the live `codex-cli 0.173.0` wire format (`pre-tool-use:<displayOrder>:<sourcePath>:<tool_use_id>`, `preToolUse`/`sessionStart`, `run.entries`, `rawResponseItem/completed`).
+  3. **Approval metadata & binding:** `guardrails/core.py::format_approval_marker` must emit the full 64-char SHA-256 hash and sanitize/reject user-identifying destination tokens.
+- **Phase 2 Findings (`orchestrator/`, `onboarding/`, `tests/`):**
+  1. **`orchestrator/handoff.py:65` (lockfile pollution):** `.SESSION-CONTEXT.md.lock` is created inside `worktree.root`, which pollutes `git status` and risks accidental staging in target repos. Move the lockfile to `worktree.private / "e-ai-handoff.lock"` (inside `.git`).
+  2. **`orchestrator/cli.py:86-97` & `80` (CLI arg validation & float/int time mismatch):**
+     - `task complete` without `--reviewed` passes `args.attempt` / `args.fence` as `None` into `Attempt(...)` instead of validating `--attempt` and `--fence` are provided; additionally, lines `94`/`96` call `store.finish(...)` using CLI-supplied values and return `row["attempt"]` fetched before completion. Validate required `--attempt`/`--fence` when `--reviewed` is omitted.
+     - `retry-assist` compares float `expires` (written via `time.time() + duration`) against SQLite integer `unixepoch('now')`, causing up to 1s boundary drift; bind `time.time()` from Python cleanly.
+  3. **`orchestrator/store.py:19` (Windows WAL lock contention):** Set `PRAGMA busy_timeout = 5000` alongside `PRAGMA journal_mode = WAL` to prevent immediate `OperationalError: database is locked` under concurrent Windows CLI invocations.
+  4. **`orchestrator/adapters/codex.py:62-64,75,92-96` (attribution & marker verification):**
+     - Consolidate with `guardrails/attribution.py` so there is a single source of truth for Codex `HookRunSummary` verification.
+     - Line `95` only checks `e.get("text", "").startswith("[E-AI-APPROVAL-REQUIRED ")`; validate the full structured marker (`rule`, `category`, `dest`, full 64-char `hash`).
+     - Line `75` (`handlers[event_name]`) can raise raw `KeyError` if an unexpected event slips past or `handlers` is incomplete — raise `RpcError` explicitly.
+     - Confirm `hook_names.rs` shell tool coverage (`exec_command`, `shell_command`, and any `shell` / `Bash` mapping).
+  5. **`onboarding/installer.py:594` & `orchestrator/qualification.py:104-112` (`--root` import & real hook probe):**
+     - `installer.py:594` adds `DEFAULT_ROOT` instead of `acc_root` (`--root`) when importing `orchestrator.qualification`.
+     - `qualification.py:104-112` uses an inline synthetic `fixture hook.py` rather than exercising the real `codex/hooks/run_hook.py` + `guardrails/policy.json`; add a qualification probe targeting the real repo hook entrypoint before qualifying unattended dispatch.
+  6. **`tests/test_orchestrator.py` (missing edge-case coverage):** Add unit tests for Windows sharing-violation retries (`WinError 5`/`32` in `handoff.replace`), branch-switch conflict during `reconcile`, and end-to-end `orchestrator/cli.py` commands.
+---
+
+## Phase 2 Stabilization Handoff (Codex)
+
+- **Actor:** `codex`
+- **Role:** Phase 1 hardening reviewer / Phase 2 implementer and test-lead
+- **Date:** `2026-12-03`
+- **Phase 1 hardening verified:** Installer fixtures refuse unmanaged collisions and changed managed files, and restore preserves added plugin/skill files and hook siblings. The core emits a full SHA-256 and redacts URL/user information through a coarse destination fallback. The adapters and shared attribution tests confirm Codex live event shapes, full-marker checking, exact call ID matching, and fail-closed behavior on missing handler metadata. The installer file-ownership checks cover ordinary paths. Before trusting a hostile or concurrently modified install tree, separately verify ancestor symlink/junction containment. The current per-file checks do not establish that boundary.
+- **Phase 2 fixes:** Moved the handoff lock to the private Git directory. Added required attempt and fence validation, fractional Python-time retry cutoffs, and a 5-second SQLite busy timeout. The Codex adapter delegates to the shared live verifier and converts rejected evidence to `RpcError`. The tagged engine maps shell execution hooks to `Bash`. The shared verifier recognizes raw `exec_command`, `shell_command`, and `shell` names. Live qualification confirmed `exec_command` -> `Bash`.
+- **Tests:** `python -m unittest discover -s tests -v` passed all 37 tests. Added simulated WinError 5/32 retries, branch-switch conflict, CLI lifecycle and validation checks, fractional expiry, and adapter regressions for short markers and incomplete handler metadata.
+- **Live verification:** Ran `doctor --root <checkout> --home <disposable> --verify-windows-dispatch` using installed Windows ARM64 Codex 0.173.0. The doctor used copies of the checkout's real `codex/hooks/run_hook.py` and `guardrails/policy.json`, with all audit output in disposable profiles. Both policies matched allowed and approval-blocked calls to engine IDs, verified the complete approval marker and `APPROVE_NPM_PUBLISH` audit decision, and passed thread inventory checks. The approval fixture only contained the phrase in a harmless PowerShell output command. Read-only passed the synthetic write/read/loopback denial checks. Workspace-write did not launch the shell, so its sandbox checks remain unqualified. No live Codex or AGY configuration was modified.
+- **Release boundary:** The recorded capabilities apply to the disposable fixture only. Dispatch remains assist-only pending explicit approval and production-context qualification.
+
+---
+
+## Final Phase 2 Review Verdict (AGY)
+
+- **Actor:** `agy`
+- **Role:** `reviewer`
+- **Date:** `2026-12-03`
+- **Verdict:** `review_complete`. All 6 Phase 2 review findings are verified resolved and `python -m unittest discover -s tests -v` passed **37/37 tests in `8.634s`**.
+- **Verified Fixes:**
+  1. `orchestrator/handoff.py:65` — lockfile moved to `worktree.private / "e-ai-handoff.lock"` (keeps `worktree.root` `git status` clean).
+  2. `orchestrator/cli.py:81,88-97,161-163` — `task complete` enforces `--attempt` and `--fence` when `--reviewed` is omitted; `retry-assist` binds Python `time.time()` against float `expires`.
+  3. `orchestrator/store.py:21` — sets `PRAGMA busy_timeout = 5000` alongside WAL mode.
+  4. `orchestrator/adapters/codex.py:3,44-51` — delegates `verify_events` to shared `guardrails.attribution.verify_live_turn_events`, enforcing full 64-char markers and explicit `RpcError` on incomplete handlers; `SHELL_FUNCTION_NAMES` covers `exec_command`, `shell_command`, and `shell` (`codex` confirmed `exec_command` -> `Bash` in live qualification).
+  5. `onboarding/installer.py:699-705` & `orchestrator/qualification.py:104-112,188-198` — `--verify-windows-dispatch` resolves `--root` (`acc_root`) and exercises copies of the checkout's real `codex/hooks/run_hook.py` and `guardrails/policy.json`.
+  6. `tests/test_orchestrator.py` — adds passing coverage for `WinError 5`/`32` sharing retries, branch-switch conflict on `reconcile`, fractional expiry, CLI lifecycle/validation, and incomplete handler / short marker rejections.
+- **Documented Release Boundaries (carried to future Phase 3 / v1.1):**
+  - Headless `exec` dispatch remains blocked (`--mode assist` enforced) until production-context qualification, unattended worker-tree takeover, registered single-use executor, and live AGY hook fixtures are approved and verified.
+  - Ancestor symlink/junction containment checks in `onboarding/installer.py` are noted for future hardening before trusting a hostile or concurrently modified install tree.

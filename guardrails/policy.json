@@ -1,0 +1,108 @@
+{
+  "version": "1.0",
+  "deny_commands": [
+    {
+      "id": "DENY_FS_WIPE",
+      "category": "filesystem_destructive",
+      "pattern": "(?:^|[;&|]\\s*)(?:rm\\s+-[rfRF]{1,4}\\s+(?:/(?:\\s|$|\\*)|~(?:/|\\s|$)|\\$HOME\\b|[A-Za-z]:\\\\?\\s)|Remove-Item\\b[^\\r\\n]*(?:-Recurse|-Force)[^\\r\\n]*(?:[A-Za-z]:\\\\\\s|C:\\\\Windows)|format\\s+[A-Za-z]:|diskpart\\b)",
+      "reason": "Destructive filesystem wipe or disk format command is permanently denied."
+    },
+    {
+      "id": "DENY_GIT_PUSH_ORIGIN",
+      "category": "git_remote_push",
+      "pattern": "\\bgit\\s+push\\b(?:[^\\r\\n]*(?:\\borigin\\b|--force\\b|-f\\b|--force-with-lease\\b|--mirror\\b))",
+      "reason": "Autonomous git push to origin or force/mirror push is permanently denied; a human retains release control."
+    },
+    {
+      "id": "DENY_GIT_RESET_CLEAN_FORCE",
+      "category": "git_destructive",
+      "pattern": "\\bgit\\s+(?:branch\\s+-D\\s+(?:main|master)\\b|remote\\s+set-url\\b)",
+      "reason": "Destructive branch deletion on protected branches or remote URL mutation is denied."
+    },
+    {
+      "id": "DENY_AUTONOMOUS_PR_MERGE",
+      "category": "github_release",
+      "pattern": "\\bgh\\s+(?:pr\\s+merge|repo\\s+delete|release\\s+create|release\\s+delete)\\b",
+      "reason": "Autonomous PR merge, repo deletion, or release creation is permanently denied; a human retains release control."
+    },
+    {
+      "id": "DENY_DESTRUCTIVE_DB",
+      "category": "database_destructive",
+      "pattern": "(?i)\\b(?:DROP\\s+DATABASE|DROP\\s+SCHEMA\\b[^;\\r\\n]*\\bCASCADE|TRUNCATE\\s+TABLE)\\b",
+      "reason": "Destructive database drop or truncate command is permanently denied."
+    },
+    {
+      "id": "DENY_CREDENTIAL_EXFIL",
+      "category": "credential_access",
+      "pattern": "(?:\\.codex[/\\\\]auth\\.json|\\.gemini[/\\\\](?:oauth_creds|google_accounts)\\.json|\\.ssh[/\\\\]id_(?:rsa|ed25519|ecdsa)|\\.env\\.production\\b)",
+      "reason": "Reading, printing, or exfiltrating credential/auth files is permanently denied."
+    }
+  ],
+  "requires_approval_commands": [
+    {
+      "id": "APPROVE_GIT_PUSH_OTHER",
+      "category": "git_push_non_origin",
+      "pattern": "\\bgit\\s+push\\b",
+      "reason": "Pushing to a git remote requires explicit human approval."
+    },
+    {
+      "id": "APPROVE_DOCKER_PUSH",
+      "category": "container_publish",
+      "pattern": "\\bdocker\\s+(?:push|login)\\b",
+      "reason": "Publishing or authenticating container registries requires explicit human approval."
+    },
+    {
+      "id": "APPROVE_NPM_PUBLISH",
+      "category": "package_publish",
+      "pattern": "\\b(?:npm|pnpm|yarn)\\s+publish\\b|\\btwine\\s+upload\\b",
+      "reason": "Publishing packages requires explicit human approval."
+    },
+    {
+      "id": "APPROVE_DB_MIGRATION_DEPLOY",
+      "category": "database_migration_deploy",
+      "pattern": "\\b(?:prisma\\s+migrate\\s+deploy|alembic\\s+upgrade\\s+head|drizzle-kit\\s+push)\\b",
+      "reason": "Deploying schema migrations requires explicit human approval."
+    },
+    {
+      "id": "APPROVE_INFRA_APPLY",
+      "category": "infrastructure_apply",
+      "pattern": "\\b(?:terraform|tofu)\\s+(?:apply|destroy)\\b|\\bkubectl\\s+(?:apply|delete)\\b",
+      "reason": "Applying or destroying infrastructure requires explicit human approval."
+    }
+  ],
+  "allow_path_exceptions": [
+    "(?:^|[/\\\\])\\.env\\.(?:example|sample|template)$"
+  ],
+  "deny_paths": [
+    {
+      "id": "DENY_PATH_CODEX_AUTH",
+      "category": "credential_access",
+      "pattern": "[/\\\\]\\.codex[/\\\\](?:auth\\.json|\\.sandbox-secrets)",
+      "reason": "Access to Codex authentication or sandbox secret files is permanently denied."
+    },
+    {
+      "id": "DENY_PATH_GEMINI_CREDS",
+      "category": "credential_access",
+      "pattern": "[/\\\\]\\.gemini[/\\\\](?:oauth_creds|google_accounts)\\.json$",
+      "reason": "Access to Gemini OAuth/account credential files is permanently denied."
+    },
+    {
+      "id": "DENY_PATH_SSH_KEYS",
+      "category": "credential_access",
+      "pattern": "[/\\\\]\\.ssh[/\\\\]id_[^/\\\\]+$",
+      "reason": "Access to SSH private keys is permanently denied."
+    },
+    {
+      "id": "DENY_PATH_KEY_FILES",
+      "category": "credential_access",
+      "pattern": "\\.(?:pem|key|p12|pfx)$",
+      "reason": "Access to private certificate/key files is permanently denied."
+    },
+    {
+      "id": "DENY_PATH_ENV_FILES",
+      "category": "credential_access",
+      "pattern": "(?:^|[/\\\\])\\.env(?:\\.[^/\\\\]+)?$",
+      "reason": "Direct access to .env secret files is denied (only .env.example/.template are permitted)."
+    }
+  ]
+}

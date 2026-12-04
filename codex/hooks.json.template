@@ -1,0 +1,41 @@
+{
+  "description": "e-ai-accelerator shared safety and session context hooks",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{CODEX_CMD_POSIX_SESSION_START}}",
+            "commandWindows": "{{CODEX_CMD_WIN_SESSION_START}}"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{CODEX_CMD_POSIX_PRE_TOOL_USE}}",
+            "commandWindows": "{{CODEX_CMD_WIN_PRE_TOOL_USE}}",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{CODEX_CMD_POSIX_STOP}}",
+            "commandWindows": "{{CODEX_CMD_WIN_STOP}}"
+          }
+        ]
+      }
+    ]
+  }
+}

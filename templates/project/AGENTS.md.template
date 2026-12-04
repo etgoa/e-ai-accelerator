@@ -1,0 +1,15 @@
+# Project Agent Guidelines — `{{PROJECT_NAME}}`
+
+This repository participates in the **e-ai-accelerator** operating model (`{{ACCELERATOR_ROOT}}`).
+
+## Session Protocol
+
+1. **Read `SESSION-CONTEXT.md` first** and verify your assigned role (`architect`, `planner`, `implementer`, `test-lead`, `reviewer`), `Worktree`, and `Branch / HEAD State`.
+2. **Follow shared standards** at `{{ACCELERATOR_ROOT}}/shared/ENGINEERING_PLAYBOOK.md` and `ROLES_AND_HANDOFFS.md` (do not duplicate shared rules here; do not duplicate global `e-ai-*` skills into `.agents/skills/`).
+3. **Keep project domain glossary local** (e.g., `docs/DOMAIN_GLOSSARY.md`).
+4. **Update `SESSION-CONTEXT.md` before handing off** with exact `Actor`, `Role`, `Date`, verified checks, and `Next Recommended Action`.
+
+## Project Commands & Boundaries
+
+- Fill in exact project commands (`install`, `lint`, `typecheck`, `test`, `migrate`, `build`) below this managed block.
+- Never autonomously `git push` to `origin`, force-push, merge PRs, or read/commit `.env`, `*.pem`, or `*.key` secrets.

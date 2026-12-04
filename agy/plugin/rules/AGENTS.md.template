@@ -1,0 +1,15 @@
+# e-ai-accelerator — Antigravity Global Guidelines
+
+Canonical studio knowledge lives at:
+`{{ACCELERATOR_ROOT}}/shared/`
+
+## Mandatory Session Protocol
+
+1. **Read `<project>/SESSION-CONTEXT.md` first.** Identify your assigned role in the **Active Session Roster** (`architect`, `planner`, `implementer`, `test-lead`, `reviewer`) and verify `Branch / HEAD State` and `Worktree`.
+2. **Follow studio standards** in `{{ACCELERATOR_ROOT}}/shared/ENGINEERING_PLAYBOOK.md`, `ROLES_AND_HANDOFFS.md`, and `MCP_REGISTRY.md` (do not duplicate shared rules into target projects).
+3. **Update `<project>/SESSION-CONTEXT.md` on handoff** using `Actor: agy`, accurate `Role`, `Date`, concise results, and `Next Recommended Action`.
+
+## Safety Boundaries
+
+- Never autonomously `git push` to `origin`, force-push, merge PRs, deploy to production, or run destructive DB statements.
+- Never use `--dangerously-skip-permissions` or read/print/commit secrets (`.codex/auth.json`, `.gemini/oauth_creds.json`, `.env`, `*.pem`, `*.key`).

@@ -1,0 +1,18 @@
+---
+name: e-ai-session-handoff
+description: >-
+  Use this skill at the start or end of any working session to read the Active
+  Session Roster, verify branch and worktree identity, update SESSION-CONTEXT.md
+  with accurate attribution, or archive closed session logs.
+---
+
+# Session Handoff Procedure
+
+1. **Verify Context First:** Read `<project>/SESSION-CONTEXT.md` and run `git status --short` plus `git branch --show-current` (or `git rev-parse --short HEAD` if detached).
+2. **Confirm Roster & Scope:** Identify your assigned role in the **Active Session Roster** (`architect`, `planner`, `implementer`, `test-lead`, `reviewer`). Do not exceed your role's write scope.
+3. **Check Worktree Collision:** Confirm the `Worktree` and `Branch / HEAD State` in `SESSION-CONTEXT.md` match your current workspace before editing.
+4. **Update Before Handing Off:**
+   - Update `Last Actor` (`agy`, `codex`, `copilot`, `human`), `Last Role`, `Updated At`, and `Status`.
+   - Record concise deliverables, exact test/command results, open questions, and the **Next Recommended Action** (`Target Role` + `Target Actor`).
+   - Preserve prior review sections verbatim as an audit trail.
+5. **Archive Stale Logs:** When `SESSION-CONTEXT.md` exceeds ~180 lines or a milestone closes, archive older turns to `docs/session-archive/YYYY-MM/SESSION-<date>-<slug>.md` and link it in the Archive Pointer.

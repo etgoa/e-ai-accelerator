@@ -1,0 +1,30 @@
+{
+  "e-ai-accelerator-guardrails": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "{{AGY_HOOK_CMD_SESSION_START}}",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|view_file|write_file|edit_file|mcp_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{AGY_HOOK_CMD_PRE_TOOL_USE}}",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "{{AGY_HOOK_CMD_STOP}}",
+        "timeout": 10
+      }
+    ]
+  }
+}
