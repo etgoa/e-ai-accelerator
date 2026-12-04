@@ -1,0 +1,17 @@
+# Default text files use LF (cross-platform Python/Markdown/JSON/YAML)
+* text=auto eol=lf
+
+# Shell scripts must stay LF for WSL/Linux/macOS
+*.sh text eol=lf
+
+# Windows scripts use CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.pdf binary
+*.db binary
+*.sqlite binary
