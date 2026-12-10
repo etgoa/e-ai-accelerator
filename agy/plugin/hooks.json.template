@@ -9,7 +9,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "run_command|read_file|view_file|write_file|edit_file|mcp_.*",
+        "matcher": "run_command|write_file|edit_file|mcp_.*",
         "hooks": [
           {
             "type": "command",
@@ -17,13 +17,6 @@
             "timeout": 10
           }
         ]
-      }
-    ],
-    "Stop": [
-      {
-        "type": "command",
-        "command": "{{AGY_HOOK_CMD_STOP}}",
-        "timeout": 10
       }
     ]
   }

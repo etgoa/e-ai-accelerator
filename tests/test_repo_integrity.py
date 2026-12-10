@@ -63,6 +63,13 @@ class RepoIntegrityTests(unittest.TestCase):
             data = json.loads(path.read_text(encoding="utf-8"))
             self.assertIsInstance(data, dict)
 
+    def test_agy_hooks_template_uses_narrowed_windows_friendly_scope(self) -> None:
+        data = json.loads((REPO_ROOT / "agy" / "plugin" / "hooks.json.template").read_text(encoding="utf-8"))
+        spec = data["e-ai-accelerator-guardrails"]
+        self.assertIn("SessionStart", spec)
+        self.assertNotIn("Stop", spec)
+        self.assertEqual(spec["PreToolUse"][0]["matcher"], "run_command|write_file|edit_file|mcp_.*")
+
     def test_init_project_merges_without_clobbering_and_rejects_traversal(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             proj = Path(td) / "sample-app"

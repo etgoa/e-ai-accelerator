@@ -29,3 +29,10 @@
 - **Status:** Accepted
 - **Decision:** Remove tool-writable receipt/approval env-var paths and order-based call pairing; dispatch managed headless Codex runs through parent-child `codex app-server` RPC matching `HookRunSummary` events (`id`, `eventName`, `sourcePath`, `displayOrder`, `status`) and exact `tool_use_id` suffixes (`rust-v0.173.0` `codex-rs/hooks/src/events/common.rs`) on `(threadId, turnId)`.
 - **Rationale:** Prevents managed tools from forging approval markers or receipts and prevents out-of-order tool completion from misbinding hook decisions.
+
+## ADR-006: Narrowed Antigravity Hook Scope on Windows
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:** Narrow `agy/plugin/hooks.json.template` to `SessionStart` and `PreToolUse` matching `run_command|write_file|edit_file|mcp_.*`, omit `read_file`, `view_file`, and `Stop`, and remove the unused `{{AGY_HOOK_CMD_STOP}}` substitution from `onboarding/installer.py`.
+- **Rationale:** Antigravity hook invocation on Windows spawns visible terminal popups and adds latency on every matched tool call. Keeping `run_command`, `write_file`, `edit_file`, and `mcp_.*` preserves command, file-mutation, and MCP guardrails while cutting popup noise on frequent file reads and turn stops.
+- **Trade-off:** Antigravity `PreToolUse` hooks no longer intercept `read_file` or `view_file`. Secret-read hygiene in Antigravity relies on `AGENTS.md` rules and environment isolation until Antigravity supports windowless hook execution on Windows.
