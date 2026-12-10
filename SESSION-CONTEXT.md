@@ -6,8 +6,8 @@
 - **Branch:** `main`
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
 - **Last Actor:** `agy`
-- **Last Role:** `reviewer`
-- **Updated At:** `2026-12-03`
+- **Last Role:** `implementer`
+- **Updated At:** `2026-12-09`
 - **Status:** `review_complete`
 
 ## Active Session Roster
@@ -267,3 +267,112 @@ Design and validate the v1 architecture for **`e-ai-accelerator`** — a full-st
 - **Documented Release Boundaries (carried to future Phase 3 / v1.1):**
   - Headless `exec` dispatch remains blocked (`--mode assist` enforced) until production-context qualification, unattended worker-tree takeover, registered single-use executor, and live AGY hook fixtures are approved and verified.
   - Ancestor symlink/junction containment checks in `onboarding/installer.py` are noted for future hardening before trusting a hostile or concurrently modified install tree.
+
+---
+
+## AGY Windows Terminal Investigation
+
+- **Actor:** `codex`
+- **Role:** `reviewer` (diagnostic)
+- **Date:** 2026-12-04
+- **Verification:** Main at `187c7ad` in the recorded worktree. `agy --version` returned 1.5.24. `agy --help` exposed no console-visibility switch. A local Python subprocess using Windows `CREATE_NO_WINDOW` captured `npm --version` with exit 0, stdout `11.20.0`, and empty stderr. No profile configuration was edited.
+- **Finding:** Native `run_command` and MCP stdio server startup have separate launch paths. The local probe verified windowless npm execution is possible. The launcher responsible for the reported popup has yet to be observed in the affected session.
+- **Next Recommended Action:** Human to reproduce with a benign native command in the affected session. Codex reviewer to trace the popup's parent process if it recurs.
+
+## Gmail MCP Setup Support
+
+- **Actor:** `codex`
+- **Role:** `reviewer` (configuration diagnosis)
+- **Date:** 2026-12-08
+- **Verification:** On `main`, `codex --version` reported `0.174.0`; `codex mcp list` showed `gmail` enabled at Google's documented endpoint with auth `Not logged in`. Verified OAuth configuration against the version-pinned schema. No global configuration or mailbox access was changed.
+- **Next Recommended Action:** Human to create or select a Google OAuth client for the Gmail MCP server, complete consent, and smoke-test a read-only Gmail search in an interactive Codex session.
+
+## Configurable Prose Review
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-08`
+- **Branch / HEAD State:** `main` at `187c7ad`, with local changes in the recorded worktree.
+- **Changes:** Added a shared prose review for Codex and agy. It defaults to the installed Humanizer skill. The ignored `shared/personal/writing-skill.txt` selects another installed skill or disables the pass. The project rules, both client templates, and both startup adapters point to the shared instructions.
+- **Verification:** `python -m unittest discover -s tests -v` passed 38 tests, including startup output checks for both clients. `python onboarding/installer.py install --dry-run` exited 0 for both client targets. `git check-ignore shared/personal/writing-skill.txt` confirmed the local setting is ignored.
+- **Open verification:** Live skill invocation in agy and Codex remains unverified. Global client settings were untouched.
+- **Next Recommended Action:** `agy` as reviewer to exercise the default, alternate skill, and disabled setting in an interactive accelerator session.
+
+## Agensi Release Readiness Pilot
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-08`
+- **Work:** Created a standalone draft and submission ZIP under the ignored `shared/personal/agensi/` directory. The ZIP contains only the new skill instructions. No submission was made.
+- **Verification:** Skill Creator's `quick_validate.py` passed. Python verified the ZIP entry list and compared the archived bytes with the source. Interactive reviews on representative pull requests remain pending.
+- **Next Recommended Action:** `agy` as reviewer to check product scope using the Gemini project context and run the pilot against a clean PR and one with a known release blocker. Human retains publication approval.
+
+### Pilot revisions after agy review
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-08`
+- **Changes:** Added explicit handling for untrusted review inputs, stale check results, security and configuration regressions, secret redaction, and a release-owner action for every verdict.
+- **Verification:** `quick_validate.py` passed. ZIP integrity and exact source byte checks passed. Agensi's packaging guide shows a root-level `SKILL.md` with name and description as an accepted example.
+- **Open items:** agy matched both expected verdicts on the previous draft. The revised draft has passed package validation. The Antigravity hook matcher finding still applies to the accelerator working tree and the hook template is outside the pilot ZIP.
+- **Next Recommended Action:** Human to review the package for publication and submit the free pilot. Track the Antigravity matcher separately before releasing the accelerator changes.
+
+### Agensi submission handoff to agy
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `187c7ad` in the recorded worktree. Existing local changes are present.
+- **Where we stopped:** Thiago has an Agensi screen open and could not tell where the step 2 listing copy belongs. Codex did not see the screen. Submission status is unconfirmed. Thiago plans to share a screenshot with agy.
+- **Verification:** Python's `ZipFile` integrity check passed on Dec. 9. The ZIP has one root-level `SKILL.md`, byte-for-byte identical to the current source. Earlier agy review matched both expected verdicts. A rerun on the revised skill has not been reported.
+- **Package:** [ZIP](shared/personal/agensi/release-readiness-review.zip) and [source](shared/personal/agensi/release-readiness-review/SKILL.md). These files are ignored by Git and available from this local checkout.
+- **Next Recommended Action:** `agy` as reviewer to use Thiago's screenshot to identify the current page and map the copy below to the visible fields. If he is in account setup, enable Creator Mode from dashboard settings before opening the submission form. Thiago retains publication approval. See the [submission form](https://www.agensi.io/dashboard/submit) and [Agensi field guide](https://www.agensi.io/docs/submit-on-the-website).
+
+#### Step 2. Listing copy
+
+- **Name** — Release Readiness Review
+- **Summary** — Review a pull request or local diff and get a release verdict, the evidence behind it, and what to verify before shipping.
+- **What it does** — Use four entries.
+  1. Reviews a pull request, local diff, or release candidate against the evidence available.
+  2. Identifies release blockers and points to the affected code, configuration, or check.
+  3. Flags stale results and missing verification for the revision under review.
+  4. Gives the release owner a concrete next action.
+- **Description** — You’re about to ship a change. CI is green, but you still need to know whether those checks cover the code and configuration going out. Give Release Readiness Review a PR or diff and whatever check results you have. It returns a verdict, explains what each blocker affects, and lists the evidence the release owner still needs. The review is read-only and depends on what the agent can see. The release decision stays with your team.
+- **Settings** — Free, primary category Code Quality & Review, Agensi tools empty. A free listing needs no payout setup. For **See it in action**, use the request and full result from the revised agy run of the webhook timeout case, labeled **Synthetic example**. If that rerun is still pending, ask Thiago whether he wants to run it now.
+
+#### Step 3. Pilot feedback
+
+Once the listing is live, invite three agency engineers to try it on a PR they are already reviewing. Ask whether the verdict matched theirs, whether a finding changed what they checked before release, and what the skill missed. Ask for a short summary without the PR itself. Check Creator Studio after about two weeks for uses and feedback. Use that feedback to decide what to improve.
+
+### Agensi submission update (agy)
+
+- **Actor:** `agy`
+- **Role:** `reviewer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `187c7ad` in the recorded worktree; existing uncommitted local changes were left untouched.
+- **Outcome:** Mapped the Agensi Submit a Skill form fields from Thiago's screenshots, ran the revised `shared/personal/agensi/release-readiness-review/SKILL.md` on a synthetic webhook timeout PR to produce the `See it in action` request and full result (labeled `Synthetic example`), verified clean Markdown rendering in the live preview after removing terminal-copy indentation, and confirmed via Thiago's `agensi.io/dashboard` screenshot that `Release Readiness Review` is submitted and in Agensi review (free listing, primary category `Code Quality & Review`, no Agensi tools).
+- **Next Recommended Action:** Human to watch `Creator Studio` for approval (and optionally complete the Agensi creator profile), then run Step 3 pilot feedback with three agency engineers once live. In this repo, verify the open Configurable Prose Review checks and review the local diff in `agy/plugin/hooks.json.template` before committing on `main`.
+
+### Pre-commit review and AGY hook scope decision (agy)
+
+- **Actor:** `agy`
+- **Role:** `reviewer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `187c7ad` in the recorded worktree.
+- **Verdict:** `review_complete`.
+- **Changes:** Documented `ADR-006` in `shared/DECISIONS.md` for keeping the narrowed Antigravity hook scope (`SessionStart` and `PreToolUse` on `run_command|write_file|edit_file|mcp_.*`, without `read_file`, `view_file`, or `Stop`), and removed the unused `{{AGY_HOOK_CMD_STOP}}` replacement from `onboarding/installer.py`.
+- **Verification:** `python -m unittest discover -s tests -v` (38/38 passing) and `python onboarding/installer.py install --dry-run` against a temporary home (exit 0 for `agy` and `codex`).
+- **Proposed local commits:**
+  1. AGY narrowed hook scope: `agy/plugin/hooks.json.template`, `onboarding/installer.py`, `tests/test_repo_integrity.py`, `shared/DECISIONS.md`.
+  2. Configurable Prose Review and handoff log: `AGENTS.md`, `README.md`, `shared/ENGINEERING_PLAYBOOK.md`, `guardrails/adapters.py`, `agy/plugin/rules/AGENTS.md.template`, `codex/AGENTS.md.template`, `templates/project/AGENTS.md.template`, `tests/test_guardrails.py`, `SESSION-CONTEXT.md`.
+- **Next Recommended Action:** Human (`release-approver`) to review and authorize the two local commits on `main`, and run `python onboarding/installer.py update --root "C:\Users\Thiago Oliveira\git\e-ai-accelerator"` when ready to apply the narrowed `hooks.json` to the global Antigravity profile.
+
+### Disable AGY command hooks on Windows (agy)
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `09b11fc` in the recorded worktree.
+- **Changes:** Reverted the uncommitted `pythonw.exe` changes in `onboarding/installer.py` and `tests/test_installer.py` because Antigravity runs Windows hooks through `cmd /c` (per `hooks.md`), which flashes a console window before `pythonw.exe` starts. Set `"enabled": false` on `e-ai-accelerator-guardrails` in `agy/plugin/hooks.json.template`, asserted it in `tests/test_repo_integrity.py`, and updated `ADR-006` in `shared/DECISIONS.md`. Codex hooks, `AGENTS.md` rules, and `e-ai-*` skills remain active.
+- **Verification:** `python -m unittest discover -s tests -v` passed 38/38 tests, `python onboarding/installer.py install --dry-run` against a temporary home exited 0, and Thiago confirmed after updating `~/.gemini/config/plugins/e-ai-accelerator/hooks.json` and restarting Antigravity that console popups stopped while the status line (`~/.gemini/antigravity-cli/statusline.cmd` to `shared/personal/statusline.py`) continues to render without popups.
+- **Next Recommended Action:** Human (`release-approver`) to push `main` (3 commits ahead of `origin/main`) or open a PR from a branch off `HEAD`, optionally after smoke-testing `shared/personal/writing-skill.txt` (`off` and alternate skill) in interactive `agy` and `codex` sessions.

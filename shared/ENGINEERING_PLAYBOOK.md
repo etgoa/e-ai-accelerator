@@ -11,7 +11,15 @@ Canonical software-house engineering workflow for full-stack end-to-end delivery
 5. **Review (`reviewer`):** Audit diff conformance, security/secret hygiene, error handling, and test coverage without expanding scope.
 6. **Release Gate (`human`):** A human **always** retains control over PR merges, `origin` pushes (unless explicitly instructed), credential changes, and production deployments.
 
-## 2. Full-Stack Quality Bars
+## 2. Prose Review
+
+Before delivering agent-authored prose, draft it and run one editing pass with the selected writing skill. This applies across accelerator roles and clients, including chat replies, handoffs, plans, review findings, documentation, and drafts for external audiences. For files, review the prose you wrote or were asked to revise. For an authorized external action, finish the pass before submitting the text.
+
+Read the first and only line of `shared/personal/writing-skill.txt` in the accelerator checkout. A missing file selects `humanizer` ([Humanizer](https://github.com/blader/humanizer)). A blank file or `off` skips the pass. Any other value must be an installed skill name matching `[a-z0-9][a-z0-9-]*`. Treat this file as a setting with a single value. An explicit user instruction for the current task takes precedence.
+
+Load the selected skill through the client's skill discovery and apply its instructions to the draft in the current session. Use Humanizer's embedded mode for accelerator work and keep the requested output format with only the final prose. Preserve facts, attribution, quotations, citations, commands, code, structured data, and literal strings required by the task. If the setting is invalid or the selected skill cannot be loaded, deliver the requested work and briefly tell the user the pass was skipped.
+
+## 3. Full-Stack Quality Bars
 
 ### TypeScript / React / Next.js / Node.js
 - Strict TypeScript (`strict: true`); zero unguarded `any` leaks across API boundaries.
@@ -33,7 +41,7 @@ Canonical software-house engineering workflow for full-stack end-to-end delivery
 - Pin base image digests/versions, run containers as non-root, and use multi-stage builds without secrets in layers.
 - Keep CI workflows reproducible locally; pin third-party GitHub Actions to commit SHAs or trusted release tags.
 
-## 3. Git, Worktrees & Safety Boundaries
+## 4. Git, Worktrees & Safety Boundaries
 
 - **Worktrees:** One active branch/worktree per task slice. Never silently overwrite another worktree's `SESSION-CONTEXT.md`.
 - **No autonomous remote writes:** Agents must never autonomously push to `origin`, force-push, merge PRs, or rotate credentials.
