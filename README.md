@@ -24,6 +24,20 @@ Tailored for end-to-end full-stack software engineering (zero ABAP/SAP ADT depen
 - [onboarding/](./onboarding/) — Reversible cross-platform installer (`installer.py`, `setup.*`, `update.*`, `restore.*`, `doctor --report`).
 - [tests/](./tests/) — Zero-dependency `unittest` suite.
 
+## Writing skill
+
+Codex and Antigravity use the shared prose review before delivering text in an accelerator workflow. The default is the installed [Humanizer skill](https://github.com/blader/humanizer). Install the skill for each client you use. Accelerator setup leaves third-party skill installation to you.
+
+To configure all projects using this accelerator checkout, create `shared/personal/writing-skill.txt` with one line.
+
+| Value | Behavior |
+| --- | --- |
+| File absent | Use Humanizer |
+| Another installed skill name, such as `my-writing-skill` | Use that skill |
+| `off` or an empty file | Skip the writing pass |
+
+This file is ignored by Git. Delete it to restore the default. You can also ask the agent to use a different skill or skip the pass for one task. See the [shared prose review instructions](shared/ENGINEERING_PLAYBOOK.md#2-prose-review).
+
 ## Quick Verification & Onboarding
 
 ```powershell

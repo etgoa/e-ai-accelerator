@@ -9,6 +9,8 @@ Canonical studio knowledge lives at:
 2. **Follow studio standards** in `{{ACCELERATOR_ROOT}}/shared/ENGINEERING_PLAYBOOK.md`, `ROLES_AND_HANDOFFS.md`, and `MCP_REGISTRY.md` (do not duplicate shared rules into target projects).
 3. **Update `<project>/SESSION-CONTEXT.md` on handoff** using `Actor: agy`, accurate `Role`, `Date`, concise results, and `Next Recommended Action`.
 
+Before delivering prose, follow the Prose Review section of `{{ACCELERATOR_ROOT}}/shared/ENGINEERING_PLAYBOOK.md`.
+
 ## Safety Boundaries
 
 - Never autonomously `git push` to `origin`, force-push, merge PRs, deploy to production, or run destructive DB statements.
