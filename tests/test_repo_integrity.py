@@ -66,6 +66,7 @@ class RepoIntegrityTests(unittest.TestCase):
     def test_agy_hooks_template_uses_narrowed_windows_friendly_scope(self) -> None:
         data = json.loads((REPO_ROOT / "agy" / "plugin" / "hooks.json.template").read_text(encoding="utf-8"))
         spec = data["e-ai-accelerator-guardrails"]
+        self.assertIs(spec.get("enabled"), False)
         self.assertIn("SessionStart", spec)
         self.assertNotIn("Stop", spec)
         self.assertEqual(spec["PreToolUse"][0]["matcher"], "run_command|write_file|edit_file|mcp_.*")

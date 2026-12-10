@@ -6,7 +6,7 @@
 - **Branch:** `main`
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
 - **Last Actor:** `agy`
-- **Last Role:** `reviewer`
+- **Last Role:** `implementer`
 - **Updated At:** `2026-12-09`
 - **Status:** `review_complete`
 
@@ -366,3 +366,13 @@ Once the listing is live, invite three agency engineers to try it on a PR they a
   1. AGY narrowed hook scope: `agy/plugin/hooks.json.template`, `onboarding/installer.py`, `tests/test_repo_integrity.py`, `shared/DECISIONS.md`.
   2. Configurable Prose Review and handoff log: `AGENTS.md`, `README.md`, `shared/ENGINEERING_PLAYBOOK.md`, `guardrails/adapters.py`, `agy/plugin/rules/AGENTS.md.template`, `codex/AGENTS.md.template`, `templates/project/AGENTS.md.template`, `tests/test_guardrails.py`, `SESSION-CONTEXT.md`.
 - **Next Recommended Action:** Human (`release-approver`) to review and authorize the two local commits on `main`, and run `python onboarding/installer.py update --root "C:\Users\Thiago Oliveira\git\e-ai-accelerator"` when ready to apply the narrowed `hooks.json` to the global Antigravity profile.
+
+### Disable AGY command hooks on Windows (agy)
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `09b11fc` in the recorded worktree.
+- **Changes:** Reverted the uncommitted `pythonw.exe` changes in `onboarding/installer.py` and `tests/test_installer.py` because Antigravity runs Windows hooks through `cmd /c` (per `hooks.md`), which flashes a console window before `pythonw.exe` starts. Set `"enabled": false` on `e-ai-accelerator-guardrails` in `agy/plugin/hooks.json.template`, asserted it in `tests/test_repo_integrity.py`, and updated `ADR-006` in `shared/DECISIONS.md`. Codex hooks, `AGENTS.md` rules, and `e-ai-*` skills remain active.
+- **Verification:** `python -m unittest discover -s tests -v` passed 38/38 tests, `python onboarding/installer.py install --dry-run` against a temporary home exited 0, and Thiago confirmed after updating `~/.gemini/config/plugins/e-ai-accelerator/hooks.json` and restarting Antigravity that console popups stopped while the status line (`~/.gemini/antigravity-cli/statusline.cmd` to `shared/personal/statusline.py`) continues to render without popups.
+- **Next Recommended Action:** Human (`release-approver`) to push `main` (3 commits ahead of `origin/main`) or open a PR from a branch off `HEAD`, optionally after smoke-testing `shared/personal/writing-skill.txt` (`off` and alternate skill) in interactive `agy` and `codex` sessions.

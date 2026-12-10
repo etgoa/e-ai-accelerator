@@ -1,5 +1,6 @@
 {
   "e-ai-accelerator-guardrails": {
+    "enabled": false,
     "SessionStart": [
       {
         "type": "command",
