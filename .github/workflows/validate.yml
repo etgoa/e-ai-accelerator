@@ -31,8 +31,13 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Run Python test suite
+      - name: Run full Python test suite
+        if: runner.os == 'Linux'
         run: python -B -m unittest discover -s tests
+
+      - name: Run GitHub read tests on Windows
+        if: runner.os == 'Windows'
+        run: python -B -m unittest discover -s tests -p test_github_read.py
 
       - name: Run synthetic GitHub qualification
         run: python -B -m orchestrator github qualify

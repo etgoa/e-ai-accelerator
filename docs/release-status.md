@@ -33,6 +33,11 @@ Synthetic qualification returned local_pass with nine fixture reads and 15
 blocked redirects. Node syntax, example JSON, PowerShell parsing, local
 documentation links, and git diff --check passed.
 
+The CI workflow runs the full Python suite on Linux. Its Windows job runs the
+GitHub read suite and the cross-platform config and syntax checks. Existing
+archive tests depend on Windows ACL ownership behavior that GitHub-hosted
+Windows runners do not reproduce as the local test environment does.
+
 Live read-only qualification passed for one private repository and PR before
 the issuer was generalized. That result had 11 verified reads, local Git
 binding, and merge_at_tip history. The configurable issuer itself was not run

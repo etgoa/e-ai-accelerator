@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { resolve } from "node:path";
 import { validateConfig } from "./github_app_config.mjs";
 
 const valid = {
@@ -10,8 +11,8 @@ const valid = {
   pr: 1,
   source: "topic",
   base: "main",
-  key_path: "C:\\private\\app.pem",
-  project_path: "C:\\work\\repo",
+  key_path: resolve("private/app.pem"),
+  project_path: resolve("work/repo"),
 };
 
 test("accepts a complete absolute-path target configuration", () => {
