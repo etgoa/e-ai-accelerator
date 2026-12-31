@@ -3,12 +3,12 @@
 ## Handoff Header
 
 - **Session ID:** `lifecycle-2026-12-30` (previously `bootstrap-2026-12-03`)
-- **Branch / HEAD State:** `main` at `ae1aedc`, local fixes prepared; PR branch locally fast-forwarded
+- **Branch / HEAD State:** `main` at `b647f88`, merged release candidate
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
 - **Last Actor:** `codex`
 - **Last Role:** `test-lead`
 - **Updated At:** `2026-12-30`
-- **Status:** `awaiting_human`
+- **Status:** `done`
 
 ## Active Session Roster
 
@@ -31,7 +31,9 @@ The human ran scripts/verify_github_pr_6a1.ps1 and reported status verified_read
 
 The human approved beginning 6A.2 and preparing public docs and a local release candidate. The config-driven issuer takes local non-secret target metadata from a JSON file under LOCALAPPDATA, while the key remains at a caller-specified absolute path outside Git. It requests one repository and fixed read-only permissions. Added a Jekyll Pages source in docs/, a generic start/session/security/read guide, and a read-only Linux/Windows CI workflow. No Pages setting or publish was changed.
 
-The first PR CI run failed because the config test used Windows-only paths on Linux and full archive DACL tests failed on hosted Windows. Corrected the config test to use platform-native absolute paths and changed CI to run the full Python suite on Linux and the GitHub read suite on Windows. Locally, 6A tests passed 31/31, Node config tests 4/4, the full Python suite 135/135, workflow YAML and diff checks passed. Commit ae1aedc contains the CI fixes and the local PR branch points to it. The credential issuer was not executed after generalization. Next Recommended Action: human to push the branch update, inspect the rerun, and then decide on PR merge. Pages can be enabled from main/docs after merge. No merge or Pages publish occurred.
+The first PR CI attempt exposed Windows-path assumptions in a Node test and hosted Windows DACL incompatibilities. CI was adjusted to run the full Python suite on Linux and GitHub read tests on Windows. The human pushed the fix, CI passed on both runners, and PR #1 was merged as b647f88. The human selected main/docs in Pages settings. Read-only probes returned HTTP 200 for the site root, quick-start, and GitHub-read pages. Local tests passed: Python 135/135, GitHub read 31/31, Node config 4/4, and synthetic qualification local_pass. The configurable issuer was not run against a second target. Lifecycle clearance and 6B remain disabled.
+
+Next Recommended Action: use the current main checkout to start project sessions. For another GitHub read target, configure a separate one-repository App installation and local config, then qualify it before use. Pages is public at https://etgoa.github.io/e-ai-accelerator/.
 
 ## Increment 6A.1 handoff
 
