@@ -3,12 +3,12 @@
 ## Handoff Header
 
 - **Session ID:** `lifecycle-2026-12-30` (previously `bootstrap-2026-12-03`)
-- **Branch / HEAD State:** `main` at `e8b5aea`, local 6A.2 release candidate in progress
+- **Branch / HEAD State:** `main` at `fd99364`, local 6A.2 release candidate checkpointed
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
 - **Last Actor:** `codex`
 - **Last Role:** `test-lead`
 - **Updated At:** `2026-12-30`
-- **Status:** `in_progress`
+- **Status:** `awaiting_review`
 
 ## Active Session Roster
 
@@ -31,7 +31,7 @@ The human ran scripts/verify_github_pr_6a1.ps1 and reported status verified_read
 
 The human approved beginning 6A.2 and preparing public docs and a local release candidate. The config-driven issuer takes local non-secret target metadata from a JSON file under LOCALAPPDATA, while the key remains at a caller-specified absolute path outside Git. It requests one repository and fixed read-only permissions. Added a Jekyll Pages source in docs/ and a generic start/session/security/read guide. No Pages setting or publish was changed.
 
-Verification on the current diff: node --test scripts/github_app_config.test.mjs passed 4/4; node --check scripts/github_app_6a1_issuer.mjs passed; the example JSON parsed; the PowerShell AST parsed; python -B -m unittest discover -s tests passed 135/135; python -B -m orchestrator github qualify returned local_pass with 9 synthetic reads and 15 redirects blocked; local docs link check found no missing local links; git diff --check passed. The issuer was not executed with a credential during RC validation. Live verification remains evidenced only for the earlier fixed target run. Next Recommended Action: reviewer to inspect the complete local candidate, then human to decide on committing/pushing and enabling Pages. GitHub Pages stays unpublished.
+Verification on the final 6A.2 candidate: node --test scripts/github_app_config.test.mjs passed 4/4; node --check scripts/github_app_6a1_issuer.mjs passed; the example JSON parsed; the PowerShell AST parsed; python -B -m unittest discover -s tests passed 135/135; python -B -m orchestrator github qualify returned local_pass with 9 synthetic reads and 15 redirects blocked; local docs link check found no missing local links; git diff --check passed. Local checkpoint fd99364. The issuer was not executed with a credential during RC validation. Live verification is evidenced for the earlier fixed target run only. No push. Next Recommended Action: reviewer to inspect the candidate, then human to decide on pushing and enabling Pages. GitHub Pages stays unpublished.
 
 ## Increment 6A.1 handoff
 
