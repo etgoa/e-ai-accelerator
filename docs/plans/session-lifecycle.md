@@ -14,7 +14,9 @@ Os números das seções técnicas abaixo identificam o desenho original para pr
 | 4. Arquivamento e fechamento (§2) | Usar o esquema e a persistência de eventos já validados. Exigir prova de sincronização para fechar. |
 | 5. Retirada assistida (§5) | Somente parecer. Sem evidência remota válida, manter a árvore mesmo após o arquivo. |
 | 6A. Qualificação local | [ADR-008](../adr/008-github-read.md). Testes HTTPS sintéticos em loopback. Sem chamada ao GitHub. |
-| 6A. Leitura real | Pendente de autorização específica, identificação do projeto, autenticação externa e prova de permissões. |
+| 6A.1 Transporte fixo | [ADR-008](../adr/008-github-read.md). Implementação local de `github verify` (`api.github.com`, envelope externo somente leitura, vínculo Git local e `merge_at_tip`/`merge_plus_one`), pendente de verificação pelo Codex. Sem chamadas reais ou liberação de ciclo de vida. |
+| 6A.2 Configuração e documentação | Em implementação local. Emissor configurável por arquivo privado, site Pages estático e guia de uso. Sem publicação. |
+| 6A. Leitura real | Qualificada para um alvo: `etgoa/direita-valores-engine`, PR 1, 11 leituras, `merge_at_tip`. Sem clearance de ciclo de vida. |
 | 6B. Publicação | Fora da estimativa. Depende de autorização própria e qualificação do transporte de escrita. |
 
 As consultas remotas, os códigos de elegibilidade e session close descritos no §1 pertencem ao fluxo futuro. Nenhum deles integra a primeira entrega.

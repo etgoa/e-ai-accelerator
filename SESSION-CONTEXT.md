@@ -3,12 +3,12 @@
 ## Handoff Header
 
 - **Session ID:** `lifecycle-2026-12-30` (previously `bootstrap-2026-12-03`)
-- **Branch / HEAD State:** `main` with local implementation checkpoint `ee691c5`
+- **Branch / HEAD State:** `main` at `e8b5aea`, local 6A.2 release candidate in progress
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
 - **Last Actor:** `codex`
 - **Last Role:** `test-lead`
 - **Updated At:** `2026-12-30`
-- **Status:** `awaiting_human`
+- **Status:** `in_progress`
 
 ## Active Session Roster
 
@@ -17,11 +17,75 @@
 | `architect` | `agy` | Authored v1 architecture and component layout |
 | `planner` | `codex` (lifecycle), `agy` (v1) | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
 | `reviewer` | `codex` (Phase 1) / `agy` (Phase 2) | Split review across Phase 1 and Phase 2 |
-| `implementer` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 core complete; Phase 2 (`orchestrator/`) assigned to `codex` |
+| `implementer` | `agy` (6A.1) / `codex` (other Phase 2) | Human approved AGY implementation of 6A.1. Codex retains independent verification. |
 | `test-lead` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 16/16 unit tests green; Phase 2 tests & live qualification assigned to `codex` |
 | `release-approver` | `human` | Retains merge/push/global-install approval |
 
 ## Current Goal & Scope
+
+Actor: codex · Role: implementer / test-lead · Date: 2026-12-31
+
+The human supplied GitHub App ID 6480968 and installation ID 199809016. Codex created a local Node.js token issuer and PowerShell runner for the authorized read-only check of etgoa/direita-valores-engine PR #1. The issuer uses Node built-ins, reads the known Downloads PEM path only at runtime, requests a token limited to repository ID 1462230876 and read-only contents, metadata, and pull_requests permissions, validates GitHub's response, and pipes the envelope directly to github verify. Codex did not open or use the key or token.
+
+The human ran scripts/verify_github_pr_6a1.ps1 and reported status verified_read_only, github_verified true, repository ID 1462230876, PR 1, topology merge_at_tip, 11 verified reads, local_git_bound true, and single_repo_read_only_verified true. The result leaves authorized, lifecycle_clearance, and bridge_enabled false. After correcting the repository permissions check, targeted tests passed 31/31, the full suite passed 135/135, synthetic qualification returned local_pass, and git diff --check passed.
+
+The human approved beginning 6A.2 and preparing public docs and a local release candidate. The config-driven issuer takes local non-secret target metadata from a JSON file under LOCALAPPDATA, while the key remains at a caller-specified absolute path outside Git. It requests one repository and fixed read-only permissions. Added a Jekyll Pages source in docs/ and a generic start/session/security/read guide. No Pages setting or publish was changed.
+
+Verification on the current diff: node --test scripts/github_app_config.test.mjs passed 4/4; node --check scripts/github_app_6a1_issuer.mjs passed; the example JSON parsed; the PowerShell AST parsed; python -B -m unittest discover -s tests passed 135/135; python -B -m orchestrator github qualify returned local_pass with 9 synthetic reads and 15 redirects blocked; local docs link check found no missing local links; git diff --check passed. The issuer was not executed with a credential during RC validation. Live verification remains evidenced only for the earlier fixed target run. Next Recommended Action: reviewer to inspect the complete local candidate, then human to decide on committing/pushing and enabling Pages. GitHub Pages stays unpublished.
+
+## Increment 6A.1 handoff
+
+Actor: agy · Role: implementer · Date: 2026-12-30
+
+Implemented 6A.1 locally using file read and edit tools only. No shell, terminal, Git, network, credential, or global configuration calls ran in this session. Verification is pending Codex execution.
+
+Files changed:
+
+- `orchestrator/github_read.py`: preserved synthetic `github qualify` constants and `verify()`. Added `TargetSpec`, `parse_repo_name`, `require_sha`, `validate_branch`, `validate_target`, `check_read_only_permissions`, `check_repository`, `check_installation_scope`, `check_pull_for_target`, `check_comparison`, and `verify_target` (11 reads covering scope, read-only permissions, refs, commit, PR, comparison, and drift rechecks). Supports `merge_at_tip` and `merge_plus_one`.
+- `orchestrator/github_live.py`: added fixed `https://api.github.com` GET transport using `curl -q`, `--proto =https`, `--no-location`, `--max-redirs 0`, `--noproxy *`, `--retry 0`, clean child environment, bounded stdout, timeout watchdog, `X-OAuth-Scopes` rejection, `rel="next"` `Link` rejection on scope and compare routes, non-TTY bounded stdin GitHub App installation envelope validation (`parse_auth_envelope`, `read_auth_stdin`), local Git binding (`parse_github_remote`, `bind_local_git`, `verify_local_graph`), and `verify_live`. Keeps `authorized`, `lifecycle_clearance`, and `bridge_enabled` set to `false`.
+- `orchestrator/cli.py`: preserved `github qualify` with zero arguments and added `github verify` requiring `--repo`, `--repo-id`, `--pr`, `--source`, `--base`, and `--auth-stdin` (optional `--remote`, default `origin`). No host, URL, token, TLS override, or apply flags exist. Runs before `Store` discovery.
+- `tests/test_github_read.py`: preserved `ContractTests` and `LoopbackTests`. Added synthetic tests in `MergeAtTipAndScopeContractTests`, `ExternalAuthTests`, `FixedTransportTests`, `LocalGitBindingTests`, and `LiveHeaderLoopbackTests`. No real repository names, IDs, or SHAs appear in code or tests.
+- `orchestrator/README.md`, `docs/adr/008-github-read.md`, `docs/plans/session-lifecycle.md`: documented `github verify`, external provider requirements, supported topologies, and remaining limits.
+
+Verification status: pending. Codex must execute unit tests, loopback tests, `github qualify`, and `git diff --check`.
+
+Remaining limits:
+
+- GitHub REST responses for `/installation/repositories` and `/repos/{owner}/{repo}` do not expose non-Git fine-grained scopes such as `issues: write`, so external issuer enforcement remains required.
+- Classic PATs, fine-grained PATs, `gh` sessions, and connector credentials fail closed.
+- Squash, rebase, fast-forward, octopus, `merge_plus_two` or longer histories, deleted branches, and paginated comparisons fail closed.
+- No live GitHub call, commit, push, PR action, or 6B change occurred.
+
+Next Recommended Action: Codex to execute verification and inspect the diff before any live 6A recheck or commit.
+
+## 6A.1 Codex verification
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+Resolved the reported local failures: malformed duplicate-key JSON now maps to the auth/response boundary error codes; the external auth envelope is validated before local worktree discovery; the synthetic `merge_at_tip` Git fixture now matches the one-commit comparison topology while leaving strict local graph checks intact. The local drift report and CLI rejection behavior now pass.
+
+Verification:
+
+- `python -B -m unittest discover -s tests -p test_github_read.py -v` — 31/31 passed.
+- `python -B -m unittest discover -s tests` — 135/135 passed.
+- `python -B -m orchestrator github qualify` — `local_pass`, 9 verified reads, 15 redirects blocked, 0 redirected requests.
+- `git diff --check` — passed.
+
+The tests were run with shell-injected `GIT_CONFIG_*` variables removed for the child process; production code continues to reject Git configuration overrides. Diff review found no additional local blocker. No real GitHub request was made. Live 6A requalification still requires an external repository-scoped read-only credential issuer; no lifecycle clearance or 6B authorization is implied.
+
+Next Recommended Action: Human to assess 6A.1 local completion; Codex to perform live requalification only after the external read-only issuer is available and separately authorized.
+
+## Live 6A evidence
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized read-only 6A for etgoa/direita-valores-engine PR #1. GitHub connector reads confirmed private repository 1462230876 by name and ID, archived false, and a closed PR merged at 2026-12-30T02:14:40Z. Local origin matched. Repeated branch lookups resolved fix/p3-storefront-fixtures to 2de2bc8 and main to 0f87fb2. GitHub compare returned ahead 1, behind 0, total 1. Local git --no-replace-objects rev-list --parents 2de2bc8..0f87fb2 returned only 0f87fb2 with parents 23639ff and 2de2bc8, matching PR base and head. Local merge-base matched the remote comparison at 2de2bc8. No remote writes or target checkout changes.
+
+Partial result only. Repository permissions included admin and push. Connector credential restrictions and HTTP redirect controls were not independently verifiable. The connector omitted raw REST flags and exact ref objects. The local fixture expects three commits and cannot qualify this one-commit comparison. No lifecycle clearance.
+
+Next Recommended Action — qualify a repository-scoped read-only provider and fixed-host transport, then test the merge-at-tip case before rerunning 6A. Keep 6B disabled.
+
+## Recovery checkpoint
 
 Actor: codex · Role: test-lead · Date: 2026-12-30
 

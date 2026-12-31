@@ -132,8 +132,22 @@ def parser():
     root.add_argument("--project", type=Path, default=Path.cwd())
     root.add_argument("--home", type=Path, default=Path.home())
     groups = root.add_subparsers(dest="group", required=True)
-    github = groups.add_parser("github", help="local synthetic HTTPS qualification only")
-    github.add_subparsers(dest="action", required=True).add_parser("qualify")
+    github = groups.add_parser("github", help="local qualification and fixed-host read verification")
+    github_actions = github.add_subparsers(dest="action", required=True)
+    github_actions.add_parser("qualify")
+    verify_cmd = github_actions.add_parser("verify", help="fixed api.github.com read-only PR check")
+    verify_cmd.add_argument("--repo", required=True)
+    verify_cmd.add_argument("--repo-id", type=int, required=True)
+    verify_cmd.add_argument("--pr", type=int, required=True)
+    verify_cmd.add_argument("--source", required=True)
+    verify_cmd.add_argument("--base", required=True)
+    verify_cmd.add_argument("--remote", default="origin")
+    verify_cmd.add_argument(
+        "--auth-stdin",
+        action="store_true",
+        required=True,
+        help="read bounded external provider JSON envelope from stdin",
+    )
     worktree = groups.add_parser("worktree", help="read-only temporary worktree evidence")
     reports = worktree.add_subparsers(dest="action", required=True)
     for name in ("identity", "eligibility"):
@@ -218,10 +232,25 @@ def main(argv=None):
     command = parser()
     args = command.parse_args(argv)
     if args.group == "github":
-        from .github_qualification import qualify
-        evidence = qualify()
+        if args.action == "qualify":
+            from .github_qualification import qualify
+            evidence = qualify()
+            print(json.dumps(evidence, indent=2))
+            return 0 if evidence["status"] == "local_pass" else 3
+        from .github_live import verify_live
+        auth_stream = getattr(sys.stdin, "buffer", sys.stdin)
+        evidence = verify_live(
+            args.project,
+            repo=args.repo,
+            repo_id=args.repo_id,
+            pr_number=args.pr,
+            source_branch=args.source,
+            base_branch=args.base,
+            remote=args.remote,
+            auth_stream=auth_stream,
+        )
         print(json.dumps(evidence, indent=2))
-        return 0 if evidence["status"] == "local_pass" else 3
+        return 0 if evidence["status"] == "verified_read_only" else 3
     if args.group == "worktree":
         from .eligibility import report as assess
         evidence, code = assess(args)

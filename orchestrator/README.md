@@ -300,3 +300,77 @@ Both github_verified and authorized remain false. No real repository has been
 qualified. Do not use the result to close a remote session, clear a worktree,
 publish an event or approve a release. Real read access and write access each
 require a separate decision. See [ADR-008](../docs/adr/008-github-read.md).
+
+### Fixed-host GitHub read verification (6A.1)
+
+`github qualify` remains unchanged and uses only loopback fixtures. Increment
+6A.1 adds `github verify` for a single private repository over fixed
+`https://api.github.com` HTTPS GET requests.
+
+```powershell
+# The external issuer prints one bounded JSON envelope on stdout.
+$envelope | python -B -m orchestrator --project "C:\dev\project" github verify `
+  --repo owner/name --repo-id 202 --pr 12 `
+  --source fix/topic --base main --remote origin --auth-stdin
+```
+
+The command accepts no host, URL, token, TLS override, or apply flag. It runs
+before `Store` discovery and never calls `gh`, reads ambient environment tokens,
+or invokes a connector.
+
+External provider requirements:
+
+- Supply a short-lived GitHub App installation token (`token_type` equal to
+  `installation`) through non-TTY stdin as a single UTF-8 JSON object up to
+  4096 bytes.
+- Include exactly the keys `provider`, `token`, `token_type`, `repository`,
+  `repository_id`, `permissions`, and `expires_at`.
+- Set `provider` to an external issuer alias. Values such as `gh`, `gh-cli`,
+  `ambient`, `env`, `connector`, `pat`, `classic-pat`, and `oauth` are rejected.
+- Set `permissions` to exactly `{"contents": "read", "metadata": "read", "pull_requests": "read"}`.
+- Set `expires_at` to a future UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) at most
+  3600 seconds ahead.
+- Bind the installation to the single target repository (`repository_selection`
+  equal to `selected`, `total_count` equal to `1`, and one repository entry).
+  The issuer validates the installation token's exact App permissions. The
+  repository actor-permissions field is not used as a substitute for token
+  permission evidence.
+
+Transport and local Git safeguards:
+
+- `curl` runs with `-q`, `--proto =https`, `--no-location`, `--max-redirs 0`,
+  `--noproxy *`, `--retry 0`, `--request GET`, `--max-filesize`, timeouts, and
+  `--variable` / `--expand-header` in a clean child environment containing only
+  the OS system path and the single token variable.
+- Responses must return HTTP 200, `num_redirects` equal to `0`,
+  `application/json`, an empty `X-OAuth-Scopes` header, no `rel="next"` `Link`
+  header on installation or compare routes, unique JSON object keys, and a body
+  within the 256 KiB bound.
+- Local binding checks that configured and effective remote URLs both resolve
+  to the target `github.com` repository, rejects shallow repositories, grafts,
+  replace refs, and `GIT_*` overrides, checks local and remote-tracking refs
+  for drift, and confirms local commit ancestry and parents with
+  `--no-replace-objects`.
+- Remote verification executes 11 reads per run: installation scope,
+  repository identity, source ref, base ref, source commit, pull request,
+  comparison, then repeats source ref, base ref, repository identity, and
+  installation scope to catch drift during the check.
+- Supported compare topologies are `merge_at_tip` (one merge commit at the base
+  tip with parents `[pr_base, head]`) and `merge_plus_one` (three commits
+  `[pr_base, merge, tip]` where `merge` has parents `[pr_base, head]` and `tip`
+  has parent `[merge]`).
+
+Remaining limits:
+
+- GitHub REST responses for `/installation/repositories` and `/repos/{owner}/{repo}`
+  do not enumerate non-Git fine-grained scopes such as `issues: write`, so the
+  verifier depends on the external issuer and installation configuration for
+  those permissions.
+- Classic PATs, fine-grained PATs, `gh` sessions, and connector credentials fail
+  closed.
+- Squash merges, rebase merges, fast-forward merges, octopus merges, extra
+  commits beyond `merge_plus_one`, deleted branches, and paginated comparisons
+  fail closed.
+- A `verified_read_only` report keeps `authorized`, `lifecycle_clearance`, and
+  `bridge_enabled` set to `false`. It never closes a session, clears a
+  worktree, approves a release, or enables 6B.

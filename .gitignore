@@ -8,6 +8,7 @@ shared/personal/*
 !.env.example
 *.pem
 *.key
+scripts/github-6a-config.json
 
 # Local databases / runtime state
 *.db
