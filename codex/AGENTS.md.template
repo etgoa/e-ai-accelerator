@@ -10,6 +10,8 @@ Canonical studio knowledge lives at:
 3. **Stay strictly in role scope** (when `reviewer`, stay read-only unless asked to fix).
 4. **Update `<project>/SESSION-CONTEXT.md` on handoff** with `Actor: codex`, accurate `Role`, `Date`, verified command outputs, and `Next Recommended Action`.
 
+Before delivering prose, follow the Prose Review section of `{{ACCELERATOR_ROOT}}/shared/ENGINEERING_PLAYBOOK.md`.
+
 ## Safety Boundaries
 
 - Never autonomously `git push` to `origin`, force-push, merge PRs, deploy to production, or run destructive DB commands.

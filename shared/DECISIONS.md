@@ -29,3 +29,10 @@
 - **Status:** Accepted
 - **Decision:** Remove tool-writable receipt/approval env-var paths and order-based call pairing; dispatch managed headless Codex runs through parent-child `codex app-server` RPC matching `HookRunSummary` events (`id`, `eventName`, `sourcePath`, `displayOrder`, `status`) and exact `tool_use_id` suffixes (`rust-v0.173.0` `codex-rs/hooks/src/events/common.rs`) on `(threadId, turnId)`.
 - **Rationale:** Prevents managed tools from forging approval markers or receipts and prevents out-of-order tool completion from misbinding hook decisions.
+
+## ADR-006: Narrowed Antigravity Hook Scope on Windows
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:** Narrow `agy/plugin/hooks.json.template` to `SessionStart` and `PreToolUse` matching `run_command|write_file|edit_file|mcp_.*` (omitting `read_file`, `view_file`, and `Stop`), remove the unused `{{AGY_HOOK_CMD_STOP}}` substitution from `onboarding/installer.py`, and set `"enabled": false` on `e-ai-accelerator-guardrails` in `agy/plugin/hooks.json.template` on Windows until Antigravity executes hooks without spawning a console window.
+- **Rationale:** Per Antigravity's `hooks.md`, Windows hook commands run through `cmd /c`, which flashes a console window before `pythonw.exe` even starts. Setting `"enabled": false` stops the popups immediately while keeping `AGENTS.md` rules, `e-ai-*` skills, and Codex hooks active, and flipping `"enabled"` back to `true` (or removing it) restores AGY hook enforcement once windowless Windows hook execution is supported.
+- **Trade-off:** Antigravity `SessionStart` and `PreToolUse` hooks do not run while `"enabled": false` is set. Command, file-mutation, secret-read, and MCP safety in Antigravity rely on `AGENTS.md` rules and Antigravity's built-in sandbox and approvals until hooks are re-enabled.

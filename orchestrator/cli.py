@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import subprocess
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -17,6 +18,9 @@ from .store import Conflict, Store
 
 def run(args, store, worktree):
     key = worktree.key
+    if args.group == "telemetry":
+        from .telemetry import command
+        return command(args, store, worktree)
     if args.group == "session":
         row = store.db.execute("SELECT roster FROM sessions WHERE worktree=?", (key,)).fetchone()
         if args.action == "show":
@@ -33,6 +37,16 @@ def run(args, store, worktree):
             roster = json.loads(row["roster"])
             roster[args.role] = args.actor
         with store.write():
+            latest = store.db.execute("SELECT roster FROM sessions WHERE worktree=?", (key,)).fetchone()
+            if latest != row:
+                raise Conflict("Roster changed concurrently")
+            if (row and store.db.execute("PRAGMA user_version").fetchone()[0]
+                    and store.db.execute("SELECT 1 FROM runs WHERE worktree=?", (key,)).fetchone()):
+                if (store.db.execute("SELECT 1 FROM tasks WHERE worktree=? AND status NOT IN "
+                                     "('queued','done')", (key,)).fetchone()
+                        or store.db.execute("SELECT 1 FROM handoff_sync WHERE worktree=?", (key,)).fetchone()):
+                    raise Conflict("Cannot reassign during tracked work or pending sync")
+                store.db.execute("UPDATE runs SET roster=? WHERE worktree=? AND state='open'", (json.dumps(roster), key))
             store.db.execute(
                 "INSERT INTO sessions VALUES (?,?) ON CONFLICT(worktree) "
                 "DO UPDATE SET roster=excluded.roster", (key, json.dumps(roster)),
@@ -118,9 +132,46 @@ def parser():
     root.add_argument("--project", type=Path, default=Path.cwd())
     root.add_argument("--home", type=Path, default=Path.home())
     groups = root.add_subparsers(dest="group", required=True)
+    github = groups.add_parser("github", help="local qualification and fixed-host read verification")
+    github_actions = github.add_subparsers(dest="action", required=True)
+    github_actions.add_parser("qualify")
+    verify_cmd = github_actions.add_parser("verify", help="fixed api.github.com read-only PR check")
+    verify_cmd.add_argument("--repo", required=True)
+    verify_cmd.add_argument("--repo-id", type=int, required=True)
+    verify_cmd.add_argument("--pr", type=int, required=True)
+    verify_cmd.add_argument("--source", required=True)
+    verify_cmd.add_argument("--base", required=True)
+    verify_cmd.add_argument("--remote", default="origin")
+    verify_cmd.add_argument(
+        "--auth-stdin",
+        action="store_true",
+        required=True,
+        help="read bounded external provider JSON envelope from stdin",
+    )
+    worktree = groups.add_parser("worktree", help="read-only temporary worktree evidence")
+    reports = worktree.add_subparsers(dest="action", required=True)
+    for name in ("identity", "eligibility"):
+        check = reports.add_parser(name)
+        check.add_argument("--target", type=Path, required=True)
+        check.add_argument("--base", required=True, help="expected integration branch")
+        if name == "eligibility":
+            check.add_argument("--registration", required=True, help="previously recorded identity")
+            check.add_argument("--confirm-stopped", action="store_true")
+            check.add_argument("--no-pr", action="store_true")
+            check.add_argument("--recheck", help="compare against a prior report")
     session = groups.add_parser("session").add_subparsers(dest="action", required=True)
     session.add_parser("start").add_argument("--preset", choices=PRESETS, default="agy-arch-codex-impl")
     session.add_parser("show")
+    rescue = session.add_parser("rescue", help="copy only the handoff, never close")
+    rescue.add_argument("--apply", action="store_true")
+    rescue.add_argument("--confirm", help="exact rescue preview digest")
+    close = session.add_parser("close", help="preview or confirm a local session closure")
+    close.add_argument("--apply", action="store_true")
+    close.add_argument("--confirm", help="exact preview digest")
+    close.add_argument("--reconcile", action="store_true", help="resume only after prior owner stopped")
+    close.add_argument("--confirm-stopped", action="store_true", help="all clients and prior owner stopped")
+    close.add_argument("--no-pr", action="store_true", help="operator confirms no PR applies")
+    session.add_parser("inspect", help="offline read-only snapshot")
     reassign = session.add_parser("reassign")
     reassign.add_argument("role", choices=ROLES)
     reassign.add_argument("actor", choices=ACTORS)
@@ -152,12 +203,77 @@ def parser():
     handoff.add_parser("reconcile")
     handoff.add_parser("archive")
     groups.add_parser("events")
+    telemetry = groups.add_parser("telemetry").add_subparsers(dest="action", required=True)
+    enable = telemetry.add_parser("enable", help="adopt this roster and migrate the shared local database")
+    enable.add_argument("--confirm-clients-stopped", action="store_true", required=True)
+    enable.add_argument("--issue", type=int)
+    enable.add_argument("--new-run", action="store_true")
+    telemetry.add_parser("list")
+    progress = telemetry.add_parser("progress")
+    progress.add_argument("id", type=int)
+    progress.add_argument("--actor", choices=ACTORS, required=True)
+    progress.add_argument("--attempt", required=True)
+    progress.add_argument("--fence", type=int, required=True)
+    progress.add_argument("--key", required=True, help="stable UUID for retries")
+    progress.add_argument("--tests", type=int, nargs=3, metavar=("PASSED","FAILED","SKIPPED"))
+    from .github_bridge import SCENARIOS
+    bridge = groups.add_parser("bridge", help="synthetic offline exercise only")
+    actions = bridge.add_subparsers(dest="action", required=True)
+    for name in ("preview", "simulate"):
+        action = actions.add_parser(name)
+        action.add_argument("--budget", type=int, default=0)
+        if name == "simulate":
+            action.add_argument("--scenario", choices=SCENARIOS, default="ok")
+            action.add_argument("--simulate-approval", help="fixture preview fingerprint only")
     return root
 
 
 def main(argv=None):
     command = parser()
     args = command.parse_args(argv)
+    if args.group == "github":
+        if args.action == "qualify":
+            from .github_qualification import qualify
+            evidence = qualify()
+            print(json.dumps(evidence, indent=2))
+            return 0 if evidence["status"] == "local_pass" else 3
+        from .github_live import verify_live
+        auth_stream = getattr(sys.stdin, "buffer", sys.stdin)
+        evidence = verify_live(
+            args.project,
+            repo=args.repo,
+            repo_id=args.repo_id,
+            pr_number=args.pr,
+            source_branch=args.source,
+            base_branch=args.base,
+            remote=args.remote,
+            auth_stream=auth_stream,
+        )
+        print(json.dumps(evidence, indent=2))
+        return 0 if evidence["status"] == "verified_read_only" else 3
+    if args.group == "worktree":
+        from .eligibility import report as assess
+        evidence, code = assess(args)
+        print(json.dumps(evidence, indent=2))
+        return code
+    if args.group == "bridge":
+        from .github_bridge import command as simulate
+        try:
+            print(json.dumps(simulate(args), indent=2))
+            return 0
+        except ValueError:
+            command.error("Invalid simulation or budget (0..100)")
+    if args.group == "session" and args.action in ("close", "rescue"):
+        from .closure import command as close
+        report, code = close(args)
+        print(json.dumps(report, indent=2))
+        return code
+    if args.group == "session" and args.action == "inspect":
+        from .lifecycle import inspect_session
+
+        report, code = inspect_session(args.project, args.home)
+        print(json.dumps(report, indent=2))
+        return code
     if args.group == "task" and args.action == "complete" and not args.reviewed:
         if not args.attempt or args.fence is None:
             command.error("task complete requires --attempt and --fence unless --reviewed is used")
@@ -166,14 +282,32 @@ def main(argv=None):
     try:
         worktree = Worktree.find(args.project)
         repo_key = digest(os.fsencode(os.path.normcase(str(worktree.common))))
-        store = Store(args.home / ".e-ai-accelerator" / "runtime" / repo_key / "orchestrator.db")
+        home = args.home
+        if args.group == "telemetry":
+            from .lifecycle import state_home
+            home = state_home(home)
+        from .lifecycle import check_home
+        check_home(worktree, home)
+        path = home / ".e-ai-accelerator" / "runtime" / repo_key / "orchestrator.db"
+        if args.group == "telemetry":
+            if (not path.is_file() or path.resolve() != path or path.stat().st_nlink != 1
+                    or path.is_relative_to(worktree.root)
+                    or any((parent / ".git").exists() for parent in path.parents)):
+                raise Conflict("Use an existing private state home outside Git")
+        store = Store(path)
         try:
             result = run(args, store, worktree)
         finally:
             store.db.close()
         print(json.dumps(result, indent=2))
         return 0
+    except sqlite3.Error:
+        print("Runtime database operation failed", file=sys.stderr)
+        return 1
     except (Conflict, OSError, ValueError, subprocess.SubprocessError) as error:
+        if args.group == "telemetry" and not isinstance(error, Conflict):
+            print("Invalid local telemetry input or runtime", file=sys.stderr)
+            return 1
         print(str(error), file=sys.stderr)
         return 1
 

@@ -2,26 +2,213 @@
 
 ## Handoff Header
 
-- **Session ID:** `bootstrap-2026-12-03`
-- **Branch:** `main`
+- **Session ID:** `lifecycle-2026-12-30` (previously `bootstrap-2026-12-03`)
+- **Branch / HEAD State:** `main` at `ae1aedc`, local fixes prepared; PR branch locally fast-forwarded
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
-- **Last Actor:** `agy`
-- **Last Role:** `reviewer`
-- **Updated At:** `2026-12-03`
-- **Status:** `review_complete`
+- **Last Actor:** `codex`
+- **Last Role:** `test-lead`
+- **Updated At:** `2026-12-30`
+- **Status:** `awaiting_human`
 
 ## Active Session Roster
 
 | Role | Assigned Actor | Notes |
 | :--- | :--- | :--- |
 | `architect` | `agy` | Authored v1 architecture and component layout |
-| `planner` | `agy` | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
+| `planner` | `codex` (lifecycle), `agy` (v1) | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
 | `reviewer` | `codex` (Phase 1) / `agy` (Phase 2) | Split review across Phase 1 and Phase 2 |
-| `implementer` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 core complete; Phase 2 (`orchestrator/`) assigned to `codex` |
+| `implementer` | `agy` (6A.1) / `codex` (other Phase 2) | Human approved AGY implementation of 6A.1. Codex retains independent verification. |
 | `test-lead` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 16/16 unit tests green; Phase 2 tests & live qualification assigned to `codex` |
 | `release-approver` | `human` | Retains merge/push/global-install approval |
 
 ## Current Goal & Scope
+
+Actor: codex · Role: implementer / test-lead · Date: 2026-12-31
+
+The human supplied GitHub App ID 6480968 and installation ID 199809016. Codex created a local Node.js token issuer and PowerShell runner for the authorized read-only check of etgoa/direita-valores-engine PR #1. The issuer uses Node built-ins, reads the known Downloads PEM path only at runtime, requests a token limited to repository ID 1462230876 and read-only contents, metadata, and pull_requests permissions, validates GitHub's response, and pipes the envelope directly to github verify. Codex did not open or use the key or token.
+
+The human ran scripts/verify_github_pr_6a1.ps1 and reported status verified_read_only, github_verified true, repository ID 1462230876, PR 1, topology merge_at_tip, 11 verified reads, local_git_bound true, and single_repo_read_only_verified true. The result leaves authorized, lifecycle_clearance, and bridge_enabled false. After correcting the repository permissions check, targeted tests passed 31/31, the full suite passed 135/135, synthetic qualification returned local_pass, and git diff --check passed.
+
+The human approved beginning 6A.2 and preparing public docs and a local release candidate. The config-driven issuer takes local non-secret target metadata from a JSON file under LOCALAPPDATA, while the key remains at a caller-specified absolute path outside Git. It requests one repository and fixed read-only permissions. Added a Jekyll Pages source in docs/, a generic start/session/security/read guide, and a read-only Linux/Windows CI workflow. No Pages setting or publish was changed.
+
+The first PR CI run failed because the config test used Windows-only paths on Linux and full archive DACL tests failed on hosted Windows. Corrected the config test to use platform-native absolute paths and changed CI to run the full Python suite on Linux and the GitHub read suite on Windows. Locally, 6A tests passed 31/31, Node config tests 4/4, the full Python suite 135/135, workflow YAML and diff checks passed. Commit ae1aedc contains the CI fixes and the local PR branch points to it. The credential issuer was not executed after generalization. Next Recommended Action: human to push the branch update, inspect the rerun, and then decide on PR merge. Pages can be enabled from main/docs after merge. No merge or Pages publish occurred.
+
+## Increment 6A.1 handoff
+
+Actor: agy · Role: implementer · Date: 2026-12-30
+
+Implemented 6A.1 locally using file read and edit tools only. No shell, terminal, Git, network, credential, or global configuration calls ran in this session. Verification is pending Codex execution.
+
+Files changed:
+
+- `orchestrator/github_read.py`: preserved synthetic `github qualify` constants and `verify()`. Added `TargetSpec`, `parse_repo_name`, `require_sha`, `validate_branch`, `validate_target`, `check_read_only_permissions`, `check_repository`, `check_installation_scope`, `check_pull_for_target`, `check_comparison`, and `verify_target` (11 reads covering scope, read-only permissions, refs, commit, PR, comparison, and drift rechecks). Supports `merge_at_tip` and `merge_plus_one`.
+- `orchestrator/github_live.py`: added fixed `https://api.github.com` GET transport using `curl -q`, `--proto =https`, `--no-location`, `--max-redirs 0`, `--noproxy *`, `--retry 0`, clean child environment, bounded stdout, timeout watchdog, `X-OAuth-Scopes` rejection, `rel="next"` `Link` rejection on scope and compare routes, non-TTY bounded stdin GitHub App installation envelope validation (`parse_auth_envelope`, `read_auth_stdin`), local Git binding (`parse_github_remote`, `bind_local_git`, `verify_local_graph`), and `verify_live`. Keeps `authorized`, `lifecycle_clearance`, and `bridge_enabled` set to `false`.
+- `orchestrator/cli.py`: preserved `github qualify` with zero arguments and added `github verify` requiring `--repo`, `--repo-id`, `--pr`, `--source`, `--base`, and `--auth-stdin` (optional `--remote`, default `origin`). No host, URL, token, TLS override, or apply flags exist. Runs before `Store` discovery.
+- `tests/test_github_read.py`: preserved `ContractTests` and `LoopbackTests`. Added synthetic tests in `MergeAtTipAndScopeContractTests`, `ExternalAuthTests`, `FixedTransportTests`, `LocalGitBindingTests`, and `LiveHeaderLoopbackTests`. No real repository names, IDs, or SHAs appear in code or tests.
+- `orchestrator/README.md`, `docs/adr/008-github-read.md`, `docs/plans/session-lifecycle.md`: documented `github verify`, external provider requirements, supported topologies, and remaining limits.
+
+Verification status: pending. Codex must execute unit tests, loopback tests, `github qualify`, and `git diff --check`.
+
+Remaining limits:
+
+- GitHub REST responses for `/installation/repositories` and `/repos/{owner}/{repo}` do not expose non-Git fine-grained scopes such as `issues: write`, so external issuer enforcement remains required.
+- Classic PATs, fine-grained PATs, `gh` sessions, and connector credentials fail closed.
+- Squash, rebase, fast-forward, octopus, `merge_plus_two` or longer histories, deleted branches, and paginated comparisons fail closed.
+- No live GitHub call, commit, push, PR action, or 6B change occurred.
+
+Next Recommended Action: Codex to execute verification and inspect the diff before any live 6A recheck or commit.
+
+## 6A.1 Codex verification
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+Resolved the reported local failures: malformed duplicate-key JSON now maps to the auth/response boundary error codes; the external auth envelope is validated before local worktree discovery; the synthetic `merge_at_tip` Git fixture now matches the one-commit comparison topology while leaving strict local graph checks intact. The local drift report and CLI rejection behavior now pass.
+
+Verification:
+
+- `python -B -m unittest discover -s tests -p test_github_read.py -v` — 31/31 passed.
+- `python -B -m unittest discover -s tests` — 135/135 passed.
+- `python -B -m orchestrator github qualify` — `local_pass`, 9 verified reads, 15 redirects blocked, 0 redirected requests.
+- `git diff --check` — passed.
+
+The tests were run with shell-injected `GIT_CONFIG_*` variables removed for the child process; production code continues to reject Git configuration overrides. Diff review found no additional local blocker. No real GitHub request was made. Live 6A requalification still requires an external repository-scoped read-only credential issuer; no lifecycle clearance or 6B authorization is implied.
+
+Next Recommended Action: Human to assess 6A.1 local completion; Codex to perform live requalification only after the external read-only issuer is available and separately authorized.
+
+## Live 6A evidence
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized read-only 6A for etgoa/direita-valores-engine PR #1. GitHub connector reads confirmed private repository 1462230876 by name and ID, archived false, and a closed PR merged at 2026-12-30T02:14:40Z. Local origin matched. Repeated branch lookups resolved fix/p3-storefront-fixtures to 2de2bc8 and main to 0f87fb2. GitHub compare returned ahead 1, behind 0, total 1. Local git --no-replace-objects rev-list --parents 2de2bc8..0f87fb2 returned only 0f87fb2 with parents 23639ff and 2de2bc8, matching PR base and head. Local merge-base matched the remote comparison at 2de2bc8. No remote writes or target checkout changes.
+
+Partial result only. Repository permissions included admin and push. Connector credential restrictions and HTTP redirect controls were not independently verifiable. The connector omitted raw REST flags and exact ref objects. The local fixture expects three commits and cannot qualify this one-commit comparison. No lifecycle clearance.
+
+Next Recommended Action — qualify a repository-scoped read-only provider and fixed-host transport, then test the merge-at-tip case before rerunning 6A. Keep 6B disabled.
+
+## Recovery checkpoint
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+After crash recovery, the 14 GitHub read tests passed and github qualify returned local_pass (9 reads, 15 redirects blocked, zero redirected requests). The staged diff passed git diff --cached --check. Checkpoint ee691c5 captured 27 files. git status -sb showed a clean main ahead 4 immediately afterward. No push or external qualification occurred.
+
+The human approved live read-only 6A for an explicitly named private target. Next Recommended Action — obtain the authorized repository and merged PR, then verify local binding, transport and credential scope before live checks. The existing verifier accepts only a synthetic history.
+
+## Previous local qualification
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized only local tests for 6A and confirmed AGY review via agy --print with sanitized technical excerpts. No real GitHub repository, PR, profile credential or publication was used by the qualification. See ADR-008 and orchestrator/README.md.
+
+### Review record
+
+Codex initiated four non-interactive AGY 1.6.6 invocations directly from the terminal. These were separate reviewer prompts and responses, outside the orchestrator. Codex asked for analysis without tools or edits and applied the changes locally. No claim of sandbox enforcement or token usage measurement.
+
+1. ADR-008 draft. AGY requested explicit loopback isolation, curl limits, child environment and REST bindings.
+2. ADR-008 local revision. AGY approved with SAN and merge-base checks.
+3. Sanitized transport and REST excerpts. AGY requested distinct merge and base evidence and verification of the last comparison commit.
+4. Sanitized PR and comparison excerpts. AGY approved the synthetic scope. The last TLS review relied on reported results. AGY did not run the suite.
+
+### Execution
+
+- python -B -m unittest discover -s tests passed 118/118 in 137.888 seconds on Windows.
+- python -B -m orchestrator github qualify returned local_pass with curl 8.23.0, nine synthetic HTTPS reads and 15 refused redirects without a second request. Both github_verified and authorized were false.
+- python -B -m unittest discover -s tests -p test_github_read.py -v passed the initial 13 tests. The final targeted run without -v passed 14/14 after adding merge and tip evidence.
+- git diff --check passed with line-ending warnings. main at d667435, ahead 3, one worktree. No release or guardrail change.
+
+Open limits include external authentication, repository binding, live permissions and additional history shapes. No production transport was added.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize a future real read-only qualification for a named private target. Publication and 6B remain separate.
+
+## Increment 5 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 5, a read-only assessment. Codex added worktree identity and eligibility, a five-minute recheck, documentation and tests. Only the repository copy of the handoff skill changed. A human retains the external temporary register and single-use approval record. The CLI never authorizes or performs removal.
+
+The first AGY call timed out. AGY then requested explicit submodule checks, missing tracking classification and canonical upstream comparison. Codex addressed all three. AGY approved the corrections.
+
+- python -B -m unittest discover -s tests -v passed 104/104 in 129.406 seconds on Windows, including 16 eligibility tests.
+- python -B -m orchestrator worktree eligibility --base main --target . --registration invalid returned 2, primary_protected, authorized false, keep_worktree.
+- git diff --check passed with line-ending warnings. One worktree on main at d667435, ahead 3 and behind 0. All edits remain local.
+
+Only previously registered linked trees with verified local bare upstream evidence and no PR qualify for human review. The recheck digest is unsigned and no lock persists after the report. No automated removal, publication or release was authorized.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize a separate increment 6 transport qualification. No real network publication without specific approval.
+
+## Increment 4 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 4. Codex added session close and session rescue, private external archives, v2 reservations and receipts, terminal events, recovery and explicit successor runs. See orchestrator/README.md. The real project was only previewed. No real session was closed or migrated.
+
+AGY requested stronger update guards, protected directory DACLs, proof of successor compatibility, earlier home checks and crash recovery. Follow-up addressed the remaining runtime file race and rescue with an empty home. Final AGY verdict approved.
+
+- python -B -m unittest discover -s tests passed 88/88 in 101.449 seconds on Windows, including 12 archive tests with disposable local repositories.
+- python -B -m orchestrator session close returned 2, private_runtime_required, keep_worktree. No application on this checkout.
+- git diff --check passed with line-ending warnings. One worktree on main at d667435, three commits ahead of origin/main. No guardrail, hook or release changes.
+
+Closure currently requires operator-confirmed shutdown, no applicable PR, a trusted private home and direct proof from a local bare upstream. GitHub remotes remain blocked. Rescue only copies the handoff. A separate runtime recovery confirmation may precede reconciliation.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize increment 5, a worktree eligibility report only. No removal, live publishing or release authorized.
+
+## Increment 3 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 3 only. Codex added bridge preview and bridge simulate in orchestrator/github_bridge.py and cli.py, documented examples and covered the synthetic contract in tests/test_github_bridge.py. The simulator uses only built-in fixtures, an in-memory queue and virtual time. No project telemetry or external transport is connected.
+
+AGY approved the synthetic scope with no blockers. Codex applied the optional explicit action check. A real client still requires separate authentication and redirect evidence before any network activation.
+
+- python -B -m unittest discover -s tests -p test_github_bridge.py passed 11/11.
+- python -B -m unittest discover -s tests passed 76/76 in 32.052 seconds.
+- PowerShell bridge preview --budget 12 produced nine messages. Simulations produced eight new posts for duplicate, zero for public and redirect-same-host, three offline attempts and manual_review after one uncertain post. All were synthetic.
+- git diff --check passed. No hook, guardrail or release changes.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize increment 4, external archiving and safe session closure. Neither cleanup nor live publication is authorized.
+
+## Increment 2 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 2. Codex implemented local opt-in telemetry, run and participant identity, guarded SQLite adoption with backup, the v1 event contract and tests. See orchestrator/README.md for operator steps. No real project was migrated.
+
+AGY returned changes_requested on attribution, opt-in isolation, roster consistency, backup failure handling and retry validation. Codex addressed all five and added regression tests. AGY approved increment 2. Codex removed one redundant conditional noted in the final review.
+
+- python -B -m unittest discover -s tests -p test_telemetry.py passed 17/17.
+- python -B -m unittest discover -s tests passed 65/65 in 34.709 seconds, no skips.
+- A separate-process CLI smoke test in a disposable home produced six ordered facts from adoption through task completion. Repeating one progress request returned the original ID. Zero quarantined facts.
+- git diff --check passed. git worktree list showed one tree on main at d667435. HEAD...@{upstream} counts were 3 and 0. All edits remain local.
+
+Open limits include operator-confirmed client shutdown, a private state directory and one state home per repository. The roster identifies assigned responsibility, not authenticated authorship. No external transport, closure or removal was added.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize increment 3, an offline simulator with synthetic events only.
+
+## Increment 1 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+AGY approved ADR-007 revision 3 for local work and recommended the revised sequence in docs/plans/session-lifecycle.md. Human conditional authorization covered only offline inspection. Codex implemented session inspect before Store, added an optional reader to Worktree.find, documented usage and added tests.
+
+AGY implementation review initially requested changes. Codex applied offline Git settings to both identity checks, required a branch-bound SHA and tested legacy CLI integration, including Windows encoding differences. AGY final verdict **approved**, no remaining blockers for trusted local repositories.
+
+- python -B -m unittest discover -s tests -p test_lifecycle.py passed 10/10.
+- python -B -m unittest discover -s tests passed 48/48, no skips.
+- python -B -m orchestrator session inspect returned 3, indeterminate, keep_worktree, main d667435, ahead 3 and behind 0. No default runtime, fresh remote proof or participant verification.
+- git diff --check passed. One worktree. No guardrail, hook or release changes.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize local telemetry with session identity and migration tests. No real transport, closure or cleanup authorized.
+
+## Earlier planning handoff
+
+Actor: codex · Role: planner · Date: 2026-12-30
+
+Plan only. See docs/adr/007-session-lifecycle.md and docs/plans/session-lifecycle.md. git status -sb showed main ahead 3 after switching from fix/agy-windows-hooks-and-prose-review at the same SHA. git worktree list showed one tree. git ls-remote confirmed origin/main at 187c7ad. No runtime tests or release actions.
+
+AGY returned changes_requested on drafts 1 and 2. Draft 3 separates live transport from local acceptance and details trigger rollback. git diff --check passed.
+
+Next Recommended Action — agy (reviewer) to verify revision 3, especially legacy writes and HTTP redirects. Human approval required before implementation. Retention and publication budgets remain open.
+
+## Previous goal and handoffs
 
 Design and validate the v1 architecture for **`e-ai-accelerator`** — a full-stack end-to-end software-house multi-agent operating model (`agy`, `codex`, extensible `copilot`) covering TypeScript/React/Next.js/Node.js, Python/FastAPI/AI, PostgreSQL/Supabase/SQLite migrations, and Docker/GitHub Actions CI-CD, with zero ABAP/SAP ADT dependencies.
 
@@ -267,3 +454,112 @@ Design and validate the v1 architecture for **`e-ai-accelerator`** — a full-st
 - **Documented Release Boundaries (carried to future Phase 3 / v1.1):**
   - Headless `exec` dispatch remains blocked (`--mode assist` enforced) until production-context qualification, unattended worker-tree takeover, registered single-use executor, and live AGY hook fixtures are approved and verified.
   - Ancestor symlink/junction containment checks in `onboarding/installer.py` are noted for future hardening before trusting a hostile or concurrently modified install tree.
+
+---
+
+## AGY Windows Terminal Investigation
+
+- **Actor:** `codex`
+- **Role:** `reviewer` (diagnostic)
+- **Date:** 2026-12-04
+- **Verification:** Main at `187c7ad` in the recorded worktree. `agy --version` returned 1.5.24. `agy --help` exposed no console-visibility switch. A local Python subprocess using Windows `CREATE_NO_WINDOW` captured `npm --version` with exit 0, stdout `11.20.0`, and empty stderr. No profile configuration was edited.
+- **Finding:** Native `run_command` and MCP stdio server startup have separate launch paths. The local probe verified windowless npm execution is possible. The launcher responsible for the reported popup has yet to be observed in the affected session.
+- **Next Recommended Action:** Human to reproduce with a benign native command in the affected session. Codex reviewer to trace the popup's parent process if it recurs.
+
+## Gmail MCP Setup Support
+
+- **Actor:** `codex`
+- **Role:** `reviewer` (configuration diagnosis)
+- **Date:** 2026-12-08
+- **Verification:** On `main`, `codex --version` reported `0.174.0`; `codex mcp list` showed `gmail` enabled at Google's documented endpoint with auth `Not logged in`. Verified OAuth configuration against the version-pinned schema. No global configuration or mailbox access was changed.
+- **Next Recommended Action:** Human to create or select a Google OAuth client for the Gmail MCP server, complete consent, and smoke-test a read-only Gmail search in an interactive Codex session.
+
+## Configurable Prose Review
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-08`
+- **Branch / HEAD State:** `main` at `187c7ad`, with local changes in the recorded worktree.
+- **Changes:** Added a shared prose review for Codex and agy. It defaults to the installed Humanizer skill. The ignored `shared/personal/writing-skill.txt` selects another installed skill or disables the pass. The project rules, both client templates, and both startup adapters point to the shared instructions.
+- **Verification:** `python -m unittest discover -s tests -v` passed 38 tests, including startup output checks for both clients. `python onboarding/installer.py install --dry-run` exited 0 for both client targets. `git check-ignore shared/personal/writing-skill.txt` confirmed the local setting is ignored.
+- **Open verification:** Live skill invocation in agy and Codex remains unverified. Global client settings were untouched.
+- **Next Recommended Action:** `agy` as reviewer to exercise the default, alternate skill, and disabled setting in an interactive accelerator session.
+
+## Agensi Release Readiness Pilot
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-08`
+- **Work:** Created a standalone draft and submission ZIP under the ignored `shared/personal/agensi/` directory. The ZIP contains only the new skill instructions. No submission was made.
+- **Verification:** Skill Creator's `quick_validate.py` passed. Python verified the ZIP entry list and compared the archived bytes with the source. Interactive reviews on representative pull requests remain pending.
+- **Next Recommended Action:** `agy` as reviewer to check product scope using the Gemini project context and run the pilot against a clean PR and one with a known release blocker. Human retains publication approval.
+
+### Pilot revisions after agy review
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-08`
+- **Changes:** Added explicit handling for untrusted review inputs, stale check results, security and configuration regressions, secret redaction, and a release-owner action for every verdict.
+- **Verification:** `quick_validate.py` passed. ZIP integrity and exact source byte checks passed. Agensi's packaging guide shows a root-level `SKILL.md` with name and description as an accepted example.
+- **Open items:** agy matched both expected verdicts on the previous draft. The revised draft has passed package validation. The Antigravity hook matcher finding still applies to the accelerator working tree and the hook template is outside the pilot ZIP.
+- **Next Recommended Action:** Human to review the package for publication and submit the free pilot. Track the Antigravity matcher separately before releasing the accelerator changes.
+
+### Agensi submission handoff to agy
+
+- **Actor:** `codex`
+- **Role:** `implementer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `187c7ad` in the recorded worktree. Existing local changes are present.
+- **Where we stopped:** Thiago has an Agensi screen open and could not tell where the step 2 listing copy belongs. Codex did not see the screen. Submission status is unconfirmed. Thiago plans to share a screenshot with agy.
+- **Verification:** Python's `ZipFile` integrity check passed on Dec. 9. The ZIP has one root-level `SKILL.md`, byte-for-byte identical to the current source. Earlier agy review matched both expected verdicts. A rerun on the revised skill has not been reported.
+- **Package:** [ZIP](shared/personal/agensi/release-readiness-review.zip) and [source](shared/personal/agensi/release-readiness-review/SKILL.md). These files are ignored by Git and available from this local checkout.
+- **Next Recommended Action:** `agy` as reviewer to use Thiago's screenshot to identify the current page and map the copy below to the visible fields. If he is in account setup, enable Creator Mode from dashboard settings before opening the submission form. Thiago retains publication approval. See the [submission form](https://www.agensi.io/dashboard/submit) and [Agensi field guide](https://www.agensi.io/docs/submit-on-the-website).
+
+#### Step 2. Listing copy
+
+- **Name** — Release Readiness Review
+- **Summary** — Review a pull request or local diff and get a release verdict, the evidence behind it, and what to verify before shipping.
+- **What it does** — Use four entries.
+  1. Reviews a pull request, local diff, or release candidate against the evidence available.
+  2. Identifies release blockers and points to the affected code, configuration, or check.
+  3. Flags stale results and missing verification for the revision under review.
+  4. Gives the release owner a concrete next action.
+- **Description** — You’re about to ship a change. CI is green, but you still need to know whether those checks cover the code and configuration going out. Give Release Readiness Review a PR or diff and whatever check results you have. It returns a verdict, explains what each blocker affects, and lists the evidence the release owner still needs. The review is read-only and depends on what the agent can see. The release decision stays with your team.
+- **Settings** — Free, primary category Code Quality & Review, Agensi tools empty. A free listing needs no payout setup. For **See it in action**, use the request and full result from the revised agy run of the webhook timeout case, labeled **Synthetic example**. If that rerun is still pending, ask Thiago whether he wants to run it now.
+
+#### Step 3. Pilot feedback
+
+Once the listing is live, invite three agency engineers to try it on a PR they are already reviewing. Ask whether the verdict matched theirs, whether a finding changed what they checked before release, and what the skill missed. Ask for a short summary without the PR itself. Check Creator Studio after about two weeks for uses and feedback. Use that feedback to decide what to improve.
+
+### Agensi submission update (agy)
+
+- **Actor:** `agy`
+- **Role:** `reviewer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `187c7ad` in the recorded worktree; existing uncommitted local changes were left untouched.
+- **Outcome:** Mapped the Agensi Submit a Skill form fields from Thiago's screenshots, ran the revised `shared/personal/agensi/release-readiness-review/SKILL.md` on a synthetic webhook timeout PR to produce the `See it in action` request and full result (labeled `Synthetic example`), verified clean Markdown rendering in the live preview after removing terminal-copy indentation, and confirmed via Thiago's `agensi.io/dashboard` screenshot that `Release Readiness Review` is submitted and in Agensi review (free listing, primary category `Code Quality & Review`, no Agensi tools).
+- **Next Recommended Action:** Human to watch `Creator Studio` for approval (and optionally complete the Agensi creator profile), then run Step 3 pilot feedback with three agency engineers once live. In this repo, verify the open Configurable Prose Review checks and review the local diff in `agy/plugin/hooks.json.template` before committing on `main`.
+
+### Pre-commit review and AGY hook scope decision (agy)
+
+- **Actor:** `agy`
+- **Role:** `reviewer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `187c7ad` in the recorded worktree.
+- **Verdict:** `review_complete`.
+- **Changes:** Documented `ADR-006` in `shared/DECISIONS.md` for keeping the narrowed Antigravity hook scope (`SessionStart` and `PreToolUse` on `run_command|write_file|edit_file|mcp_.*`, without `read_file`, `view_file`, or `Stop`), and removed the unused `{{AGY_HOOK_CMD_STOP}}` replacement from `onboarding/installer.py`.
+- **Verification:** `python -m unittest discover -s tests -v` (38/38 passing) and `python onboarding/installer.py install --dry-run` against a temporary home (exit 0 for `agy` and `codex`).
+- **Proposed local commits:**
+  1. AGY narrowed hook scope: `agy/plugin/hooks.json.template`, `onboarding/installer.py`, `tests/test_repo_integrity.py`, `shared/DECISIONS.md`.
+  2. Configurable Prose Review and handoff log: `AGENTS.md`, `README.md`, `shared/ENGINEERING_PLAYBOOK.md`, `guardrails/adapters.py`, `agy/plugin/rules/AGENTS.md.template`, `codex/AGENTS.md.template`, `templates/project/AGENTS.md.template`, `tests/test_guardrails.py`, `SESSION-CONTEXT.md`.
+- **Next Recommended Action:** Human (`release-approver`) to review and authorize the two local commits on `main`, and run `python onboarding/installer.py update --root "C:\Users\Thiago Oliveira\git\e-ai-accelerator"` when ready to apply the narrowed `hooks.json` to the global Antigravity profile.
+
+### Disable AGY command hooks on Windows (agy)
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-09`
+- **Branch / HEAD State:** `main` at `09b11fc` in the recorded worktree.
+- **Changes:** Reverted the uncommitted `pythonw.exe` changes in `onboarding/installer.py` and `tests/test_installer.py` because Antigravity runs Windows hooks through `cmd /c` (per `hooks.md`), which flashes a console window before `pythonw.exe` starts. Set `"enabled": false` on `e-ai-accelerator-guardrails` in `agy/plugin/hooks.json.template`, asserted it in `tests/test_repo_integrity.py`, and updated `ADR-006` in `shared/DECISIONS.md`. Codex hooks, `AGENTS.md` rules, and `e-ai-*` skills remain active.
+- **Verification:** `python -m unittest discover -s tests -v` passed 38/38 tests, `python onboarding/installer.py install --dry-run` against a temporary home exited 0, and Thiago confirmed after updating `~/.gemini/config/plugins/e-ai-accelerator/hooks.json` and restarting Antigravity that console popups stopped while the status line (`~/.gemini/antigravity-cli/statusline.cmd` to `shared/personal/statusline.py`) continues to render without popups.
+- **Next Recommended Action:** Human (`release-approver`) to push `main` (3 commits ahead of `origin/main`) or open a PR from a branch off `HEAD`, optionally after smoke-testing `shared/personal/writing-skill.txt` (`off` and alternate skill) in interactive `agy` and `codex` sessions.

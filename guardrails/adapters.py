@@ -34,7 +34,11 @@ def _extract_agy_path(args: dict[str, Any]) -> str:
 
 
 def _session_context_summary(cwd: str, accelerator_root: Path) -> str:
-    parts = [f"e-ai-accelerator active (root: {accelerator_root}). Read {accelerator_root / 'shared' / 'ENGINEERING_PLAYBOOK.md'}."]
+    parts = [
+        f"e-ai-accelerator active (root: {accelerator_root}). "
+        f"Read {accelerator_root / 'shared' / 'ENGINEERING_PLAYBOOK.md'} "
+        "and follow its Prose Review section before delivering text."
+    ]
     if cwd:
         handoff = Path(cwd) / "SESSION-CONTEXT.md"
         if handoff.is_file():

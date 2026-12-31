@@ -44,6 +44,24 @@ Every project `SESSION-CONTEXT.md` must maintain:
 
 ## 5. Archival Rules
 
-When `SESSION-CONTEXT.md` exceeds ~180 lines or a major milestone closes:
+For legacy projects using an in-repository history, when `SESSION-CONTEXT.md` exceeds ~180 lines or a major milestone closes:
 1. Move closed historical turn logs into `docs/session-archive/YYYY-MM/SESSION-<date>-<slug>.md`.
 2. Keep only the Handoff Header, Active Session Roster, Current Goal, latest 1–2 turns, Open Questions, Next Recommended Action, and a link to the archive file in `SESSION-CONTEXT.md`.
+
+
+For adopted sessions, preserve existing history and templates. Use the
+[local closure procedure](../orchestrator/README.md#safe-closure-and-handoff-rescue-increment-4)
+to archive the original handoff outside Git. Only a verified closure receipt and
+matching archive qualify as evidence. An internal history or rescue copy alone
+cannot establish closure.
+
+## 6. Temporary worktree review
+
+The human operator records the temporary identity while the run is open. From
+the primary worktree, use the [read-only report](../orchestrator/README.md#temporary-worktree-review)
+after closure. Keep the worktree on uncertainty or any unresolved writer.
+A report or status message never authorizes removal. Only the human operator
+can approve one specific worktree, run, generation, commit, base and archive
+digest for one use before expiry. Recheck immediately before a separate manual
+action and record the result outside the target. Do not force removal, prune,
+delete directories or remove branches as part of this protocol.

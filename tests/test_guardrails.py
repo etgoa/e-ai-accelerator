@@ -108,12 +108,21 @@ class GuardrailCoreAndAdaptersTests(unittest.TestCase):
         self.assertEqual(parsed["decision"], "ask")
 
         _, start_out = handle_agy_event(json.dumps({"cwd": str(REPO_ROOT)}), "SessionStart", REPO_ROOT, audit_log=self.audit_log)
-        self.assertIn("injectSteps", json.loads(start_out))
+        start_message = json.loads(start_out)["injectSteps"][0]["systemMessage"]["systemMessage"]
+        self.assertIn("ENGINEERING_PLAYBOOK.md", start_message)
+        self.assertIn("Prose Review", start_message)
 
         _, stop_out = handle_agy_event(json.dumps({"continuationActive": True, "cwd": str(self.tmp_dir)}), "Stop", REPO_ROOT, audit_log=self.audit_log)
         self.assertEqual(json.loads(stop_out)["decision"], "allow")
 
     def test_codex_adapter_wire_contract_never_emits_bare_ask_or_allow(self) -> None:
+        rc, out, err = handle_codex_event(
+            "{}", "SessionStart", REPO_ROOT, audit_log=self.audit_log,
+        )
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("ENGINEERING_PLAYBOOK.md", out)
+        self.assertIn("Prose Review", out)
+
         rc, out, err = handle_codex_event(
             json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}, "cwd": str(self.tmp_dir)}),
             "PreToolUse",

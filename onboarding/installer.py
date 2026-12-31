@@ -77,7 +77,6 @@ def _build_rendered_agy_hooks(acc_root: Path, python_exe: str) -> dict[str, Any]
     rendered = (
         raw.replace("{{AGY_HOOK_CMD_SESSION_START}}", _cmd("SessionStart").replace("\\", "\\\\").replace('"', '\\"'))
         .replace("{{AGY_HOOK_CMD_PRE_TOOL_USE}}", _cmd("PreToolUse").replace("\\", "\\\\").replace('"', '\\"'))
-        .replace("{{AGY_HOOK_CMD_STOP}}", _cmd("Stop").replace("\\", "\\\\").replace('"', '\\"'))
     )
     return json.loads(rendered)
 

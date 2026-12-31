@@ -1,0 +1,11 @@
+{
+  "app_id": 123456,
+  "installation_id": 12345678,
+  "repository": "owner/repository",
+  "repository_id": 123456789,
+  "pr": 1,
+  "source": "feature-branch",
+  "base": "main",
+  "key_path": "C:\\Users\\you\\Downloads\\github-app-private-key.pem",
+  "project_path": "C:\\Users\\you\\git\\repository"
+}

@@ -9,6 +9,8 @@ This repository participates in the **e-ai-accelerator** operating model (`{{ACC
 3. **Keep project domain glossary local** (e.g., `docs/DOMAIN_GLOSSARY.md`).
 4. **Update `SESSION-CONTEXT.md` before handing off** with exact `Actor`, `Role`, `Date`, verified checks, and `Next Recommended Action`.
 
+Before delivering prose, follow the Prose Review section of `{{ACCELERATOR_ROOT}}/shared/ENGINEERING_PLAYBOOK.md`.
+
 ## Project Commands & Boundaries
 
 - Fill in exact project commands (`install`, `lint`, `typecheck`, `test`, `migrate`, `build`) below this managed block.

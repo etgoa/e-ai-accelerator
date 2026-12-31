@@ -12,7 +12,9 @@ Tailored for end-to-end full-stack software engineering (zero ABAP/SAP ADT depen
 
 - **Plan (`v1.5`):** `review_complete` — see [docs/plans/v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md).
 - **Phase 1 (Core Accelerator):** Implemented (`shared/`, `skills/`, `guardrails/`, `agy/`, `codex/`, `templates/`, `scripts/`, `onboarding/`, and Phase 1 `tests/`).
-- **Phase 2 (`orchestrator/` + live Windows qualification probes):** Queued for `codex` in [SESSION-CONTEXT.md](./SESSION-CONTEXT.md).
+- **Phase 2:** [Local orchestration](./orchestrator/README.md) supports assisted tasks, optional telemetry, an offline bridge simulator and verified local session archives. Live dispatch and network publication remain gated.
+- **Temporary worktrees:** [Read-only eligibility reports](./orchestrator/README.md#temporary-worktree-review) require a prior registration and an external archive. The operator retains removal authority.
+- **GitHub read qualification:** [Local HTTPS tests](./orchestrator/README.md#github-read-qualification-6a) use synthetic data only. No live GitHub access is enabled.
 
 ## Repository Layout
 
@@ -23,6 +25,20 @@ Tailored for end-to-end full-stack software engineering (zero ABAP/SAP ADT depen
 - [templates/](./templates/) & [scripts/](./scripts/) — Project `AGENTS.md` + `SESSION-CONTEXT.md` templates and safe project bootstrapper (`init_project.py`).
 - [onboarding/](./onboarding/) — Reversible cross-platform installer (`installer.py`, `setup.*`, `update.*`, `restore.*`, `doctor --report`).
 - [tests/](./tests/) — Zero-dependency `unittest` suite.
+
+## Writing skill
+
+Codex and Antigravity use the shared prose review before delivering text in an accelerator workflow. The default is the installed [Humanizer skill](https://github.com/blader/humanizer). Install the skill for each client you use. Accelerator setup leaves third-party skill installation to you.
+
+To configure all projects using this accelerator checkout, create `shared/personal/writing-skill.txt` with one line.
+
+| Value | Behavior |
+| --- | --- |
+| File absent | Use Humanizer |
+| Another installed skill name, such as `my-writing-skill` | Use that skill |
+| `off` or an empty file | Skip the writing pass |
+
+This file is ignored by Git. Delete it to restore the default. You can also ask the agent to use a different skill or skip the pass for one task. See the [shared prose review instructions](shared/ENGINEERING_PLAYBOOK.md#2-prose-review).
 
 ## Quick Verification & Onboarding
 
