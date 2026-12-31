@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import re
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ACCELERATOR_ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +98,7 @@ def init_project(
     accelerator_root: Path = ACCELERATOR_ROOT,
     force_handoff: bool = False,
     update_gitignore: bool = False,
+    with_context_registry: bool = False,
 ) -> dict[str, object]:
     """Initialize AGENTS.md (merged) and SESSION-CONTEXT.md inside target_dir."""
     target = target_dir.resolve()
@@ -132,12 +135,34 @@ def init_project(
         handoff_path.write_text(handoff_rendered, encoding="utf-8")
         handoff_action = "overwritten" if force_handoff and handoff_path.exists() else "created"
 
+    decisions_path = resolve_within_root(target, "docs/context/decisions.json")
+    decisions_action = "skipped"
+    if with_context_registry:
+        if decisions_path.exists():
+            decisions_action = "preserved_existing"
+        else:
+            decisions_path.parent.mkdir(parents=True, exist_ok=True)
+            registry_payload: dict[str, object] = {
+                "schema_version": 1,
+                "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "decisions": [],
+            }
+            if re.fullmatch(r"[A-Za-z0-9._-]+", project_name) and len(project_name) <= 128:
+                registry_payload["project_id"] = project_name
+            decisions_path.write_text(
+                json.dumps(registry_payload, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            decisions_action = "created"
+
     missing_gitignore = audit_gitignore(target, update=update_gitignore)
     return {
         "target": str(target),
         "agents_path": str(agents_path),
         "handoff_path": str(handoff_path),
         "handoff_action": handoff_action,
+        "decisions_path": str(decisions_path),
+        "decisions_action": decisions_action,
         "missing_gitignore": missing_gitignore,
         "gitignore_updated": bool(update_gitignore and missing_gitignore),
     }
@@ -149,6 +174,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", default=str(ACCELERATOR_ROOT), help="Path to e-ai-accelerator checkout")
     parser.add_argument("--force", action="store_true", help="Overwrite existing SESSION-CONTEXT.md")
     parser.add_argument("--update-gitignore", action="store_true", help="Append missing secret rules to .gitignore")
+    parser.add_argument(
+        "--with-context-registry",
+        action="store_true",
+        help="Opt-in: create docs/context/decisions.json if absent",
+    )
     args = parser.parse_args(argv)
 
     result = init_project(
@@ -156,10 +186,13 @@ def main(argv: list[str] | None = None) -> int:
         accelerator_root=Path(args.root),
         force_handoff=args.force,
         update_gitignore=args.update_gitignore,
+        with_context_registry=args.with_context_registry,
     )
     print(f"Bootstrapped project: {result['target']}")
     print(f"  AGENTS.md        : {result['agents_path']} (managed block merged)")
     print(f"  SESSION-CONTEXT  : {result['handoff_path']} ({result['handoff_action']})")
+    if result["decisions_action"] != "skipped":
+        print(f"  decisions.json   : {result['decisions_path']} ({result['decisions_action']})")
     missing = result["missing_gitignore"]
     if missing and not result["gitignore_updated"]:
         print(f"  WARNING          : .gitignore missing secret entries: {', '.join(missing)}")
