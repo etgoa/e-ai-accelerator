@@ -65,3 +65,24 @@ can approve one specific worktree, run, generation, commit, base and archive
 digest for one use before expiry. Recheck immediately before a separate manual
 action and record the result outside the target. Do not force removal, prune,
 delete directories or remove branches as part of this protocol.
+
+## 7. Context recovery and observational reconciliation
+
+After context compaction or when switching agents (`agy`, `codex`, `copilot`),
+rebuild the active state with the read-only context commands:
+
+1. Run `python -B -m orchestrator --project <worktree> --home <state-home> context bootstrap`
+   (or `context snapshot --format markdown`) to recover the current Git
+   identity, active roster, active goal, approved decisions from
+   `<project>/docs/context/decisions.json` (when present), and open task
+   summaries without raw prompts or lock creation.
+2. Run `python -B -m orchestrator --project <worktree> --home <state-home> context reconcile`
+   to compare Git, `SESSION-CONTEXT.md`, `docs/context/decisions.json`, and
+   local SQLite state observationally. Pass `--expected-snapshot-hash <sha256>`
+   when verifying whether a prior snapshot is stale.
+3. Keep repairs explicit. `context reconcile` never creates
+   `e-ai-handoff.lock`, never calls `handoff.reconcile`, and never edits
+   `SESSION-CONTEXT.md` or `decisions.json`. When it reports
+   `pending_handoff_sync`, confirm no concurrent writer is active and run
+   `orchestrator handoff reconcile` separately. Updates to `SESSION-CONTEXT.md`
+   or promotions in `decisions.json` remain human-reviewed actions.

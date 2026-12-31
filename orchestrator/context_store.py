@@ -38,7 +38,22 @@ _DECISION_REQUIRED = frozenset(
 _DECISION_ALLOWED = _DECISION_REQUIRED | {"approved_by", "approved_at", "supersedes"}
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _DECISION_ID_RE = re.compile(r"^DEC-[0-9]{3,}$")
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 _UTC_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+_UNREADABLE_RUNTIME_WARNINGS = frozenset({"runtime_unavailable", "runtime_changed", "unknown_schema"})
+_RECONCILE_ACTIONS: dict[str, str] = {
+    "decision_conflict": "Review duplicate or inconsistent supersedes entries in docs/context/decisions.json with a human before updating it.",
+    "decision_registry_invalid": "Fix schema or JSON errors in docs/context/decisions.json after human review.",
+    "handoff_missing": "Create or restore SESSION-CONTEXT.md in this worktree before resuming automated handoffs.",
+    "handoff_revision_drift": "Update Branch / HEAD State in SESSION-CONTEXT.md explicitly after confirming the current Git commit.",
+    "pending_handoff_sync": "Confirm no concurrent writer is active, then run orchestrator handoff reconcile explicitly.",
+    "roster_mismatch": "Review and align the Active Session Roster between SESSION-CONTEXT.md and local runtime state.",
+    "runtime_changed": "Local runtime state changed during inspection; stop concurrent writers and rerun orchestrator context reconcile.",
+    "runtime_unavailable": "Close active SQLite/WAL writers or inspect runtime sidecars before rerunning orchestrator context reconcile.",
+    "snapshot_stale": "Regenerate a fresh snapshot with orchestrator context snapshot and review changes before continuing.",
+    "unfinished_tasks": "Inspect open tasks with orchestrator task list and resolve or hand them off before closing.",
+    "unknown_schema": "Verify the accelerator version matches the local orchestrator.db schema before reconciling.",
+}
 _BACKTICK_RE = re.compile(r"`([^`\n]+)`")
 _SENSITIVE_NAME_RE = re.compile(
     r"(?i)(?:^|[/\\])(?:\.env(?:\.[^/\\]+)?|auth\.json|oauth_creds\.json|google_accounts\.json|id_(?:rsa|ed25519|ecdsa))$|\.(?:pem|key|p12|pfx)$"
@@ -90,6 +105,8 @@ class HandoffContext:
     roster: dict[str, str]
     active_goal: str
     warnings: tuple[str, ...]
+    branch_digest: str | None = None
+    roster_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -99,6 +116,14 @@ class RuntimeContext:
     open_tasks: tuple[dict[str, Any], ...]
     pending_handoff_sync: int
     warnings: tuple[str, ...]
+    roster_digest: str | None = None
+
+
+def _roster_digest(raw_roster: dict[str, str]) -> str | None:
+    if not raw_roster:
+        return None
+    encoded = json.dumps(raw_roster, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return digest(encoded)
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -345,8 +370,9 @@ def _first_token(cell: str) -> str:
     return cell.strip()
 
 
-def _parse_roster_table(section_text: str) -> tuple[dict[str, str], tuple[str, ...]]:
+def _parse_roster_table(section_text: str) -> tuple[dict[str, str], str | None, tuple[str, ...]]:
     roster: dict[str, str] = {}
+    raw_roster: dict[str, str] = {}
     warnings: set[str] = set()
     for line in section_text.splitlines():
         stripped = line.strip()
@@ -357,26 +383,32 @@ def _parse_roster_table(section_text: str) -> tuple[dict[str, str], tuple[str, .
             continue
         if cells[0].lower() in ("role", "") or re.fullmatch(r":?-+:?", cells[0]):
             continue
-        role = redact_text(_first_token(cells[0]))
+        raw_role = _first_token(cells[0])
+        role = redact_text(raw_role)
         tokens = _BACKTICK_RE.findall(cells[1])
         if tokens:
-            unique_tokens: list[str] = []
+            raw_unique: list[str] = []
             for raw_tok in tokens:
-                cleaned = redact_text(raw_tok.strip())
-                if cleaned and cleaned not in unique_tokens:
-                    unique_tokens.append(cleaned)
-            if len(unique_tokens) == 1:
-                actor = unique_tokens[0]
-            elif len(unique_tokens) > 1:
-                actor = " / ".join(unique_tokens)
+                stripped_tok = raw_tok.strip()
+                if stripped_tok and stripped_tok not in raw_unique:
+                    raw_unique.append(stripped_tok)
+            if len(raw_unique) == 1:
+                raw_actor = raw_unique[0]
+                actor = redact_text(raw_unique[0])
+            elif len(raw_unique) > 1:
+                raw_actor = " / ".join(raw_unique)
+                actor = " / ".join(redact_text(tok) for tok in raw_unique)
                 warnings.add("roster_shared_roles")
             else:
+                raw_actor = ""
                 actor = ""
         else:
-            actor = redact_text(cells[1].strip())
+            raw_actor = cells[1].strip()
+            actor = redact_text(raw_actor)
         if role and actor:
             roster[role] = actor
-    return roster, tuple(sorted(warnings))
+            raw_roster[raw_role] = raw_actor
+    return roster, _roster_digest(raw_roster), tuple(sorted(warnings))
 
 
 def read_handoff_context(worktree: Worktree) -> HandoffContext:
@@ -406,9 +438,10 @@ def read_handoff_context(worktree: Worktree) -> HandoffContext:
     status = redact_text(_first_token(status_raw)) if status_raw else None
     branch_raw = header_fields.get("Branch / HEAD State", header_fields.get("Branch", ""))
     parsed_branch, revision = _parse_branch_value(branch_raw) if branch_raw else (None, None)
+    branch_digest = digest(parsed_branch.encode("utf-8")) if parsed_branch is not None else None
     branch = redact_text(parsed_branch) if parsed_branch is not None else None
 
-    roster, roster_warnings = _parse_roster_table(sections.get("Active Session Roster", ""))
+    roster, roster_digest, roster_warnings = _parse_roster_table(sections.get("Active Session Roster", ""))
     raw_goal = sections.get("Current Goal & Scope", "").strip()
     redacted_goal = redact_text(raw_goal)
     if len(redacted_goal) > MAX_GOAL_CHARS:
@@ -426,6 +459,8 @@ def read_handoff_context(worktree: Worktree) -> HandoffContext:
         roster=roster,
         active_goal=active_goal,
         warnings=roster_warnings,
+        branch_digest=branch_digest,
+        roster_digest=roster_digest,
     )
 
 
@@ -475,11 +510,13 @@ def read_runtime_context(worktree: Worktree, home: Path, repo_key: str) -> Runti
                 )
             row = db.execute("SELECT roster FROM sessions WHERE worktree=?", (worktree.key,)).fetchone()
             roster: dict[str, str] = {}
+            roster_digest: str | None = None
             if row and row[0]:
                 parsed = json.loads(row[0])
                 if isinstance(parsed, dict) and all(
                     isinstance(k, str) and isinstance(v, str) for k, v in parsed.items()
                 ):
+                    roster_digest = _roster_digest(parsed)
                     roster = {redact_text(k): redact_text(v) for k, v in parsed.items()}
             task_rows = db.execute(
                 "SELECT id, role, status FROM tasks WHERE worktree=? AND status!='done' ORDER BY id",
@@ -527,6 +564,7 @@ def read_runtime_context(worktree: Worktree, home: Path, repo_key: str) -> Runti
         open_tasks=open_tasks,
         pending_handoff_sync=pending_sync,
         warnings=(),
+        roster_digest=roster_digest,
     )
 
 
@@ -704,36 +742,17 @@ def _render_snapshot(
     return included_decisions, included_tasks, omitted_counts, markdown
 
 
-def build_snapshot(
-    project: Path,
-    home: Path,
+def _assemble_snapshot_state(
     *,
-    budget_bytes: int = DEFAULT_BUDGET_BYTES,
-    scope_filter: str | None = None,
-    mode: str = "snapshot",
-    generated_at: str | None = None,
-) -> dict[str, Any]:
-    """Build a read-only bootstrap or snapshot payload with a deterministic canonical hash."""
-    if type(budget_bytes) is not int or not (MIN_BUDGET_BYTES <= budget_bytes <= MAX_BUDGET_BYTES):
-        raise ContextError(
-            "invalid_budget_bytes",
-            f"budget_bytes must be between {MIN_BUDGET_BYTES} and {MAX_BUDGET_BYTES}",
-        )
-    if scope_filter is not None and scope_filter not in SCOPES:
-        raise ContextError("invalid_scope_filter", f"Unsupported scope filter: {scope_filter}")
-
-    worktree = local_worktree(project)
-    repo_key = digest(os.fsencode(os.path.normcase(str(worktree.common))))
-    head_sha = (
-        None
-        if worktree.head.startswith("unborn:")
-        else _read(worktree.root, "rev-parse", "--verify", "HEAD")
-    )
-
-    handoff = read_handoff_context(worktree)
-    registry = read_decision_registry(worktree)
-    runtime = read_runtime_context(worktree, home, repo_key)
-
+    worktree: Worktree,
+    repo_key: str,
+    head_sha: str | None,
+    handoff: HandoffContext,
+    registry: DecisionRegistryContext,
+    runtime: RuntimeContext,
+    budget_bytes: int,
+    scope_filter: str | None,
+) -> tuple[dict[str, Any], str, str, list[str]]:
     warnings: set[str] = set()
     warnings.update(handoff.warnings)
     warnings.update(registry.warnings)
@@ -741,7 +760,10 @@ def build_snapshot(
 
     if runtime.roster:
         effective_roster = dict(runtime.roster)
-        if handoff.roster and handoff.roster != runtime.roster:
+        if handoff.roster_digest is not None and runtime.roster_digest is not None:
+            if handoff.roster_digest != runtime.roster_digest:
+                warnings.add("roster_mismatch")
+        elif handoff.roster and handoff.roster != runtime.roster:
             warnings.add("roster_mismatch")
     else:
         effective_roster = dict(handoff.roster)
@@ -793,7 +815,63 @@ def build_snapshot(
         "open_tasks_summary": included_tasks,
         "omitted_counts": omitted_counts,
     }
-    snapshot_hash = compute_snapshot_hash(canonical_payload)
+    return canonical_payload, compute_snapshot_hash(canonical_payload), markdown, sorted(warnings)
+
+
+def _check_decision_conflicts(decisions: tuple[dict[str, Any], ...]) -> bool:
+    by_id = {item["id"]: item for item in decisions}
+    for item in decisions:
+        target_id = item.get("supersedes")
+        if not target_id:
+            continue
+        target = by_id.get(target_id)
+        if target is None:
+            return True
+        if item["status"] == "approved" and target["status"] == "approved":
+            return True
+    return False
+
+
+def build_snapshot(
+    project: Path,
+    home: Path,
+    *,
+    budget_bytes: int = DEFAULT_BUDGET_BYTES,
+    scope_filter: str | None = None,
+    mode: str = "snapshot",
+    generated_at: str | None = None,
+) -> dict[str, Any]:
+    """Build a read-only bootstrap or snapshot payload with a deterministic canonical hash."""
+    if type(budget_bytes) is not int or not (MIN_BUDGET_BYTES <= budget_bytes <= MAX_BUDGET_BYTES):
+        raise ContextError(
+            "invalid_budget_bytes",
+            f"budget_bytes must be between {MIN_BUDGET_BYTES} and {MAX_BUDGET_BYTES}",
+        )
+    if scope_filter is not None and scope_filter not in SCOPES:
+        raise ContextError("invalid_scope_filter", f"Unsupported scope filter: {scope_filter}")
+
+    worktree = local_worktree(project)
+    repo_key = digest(os.fsencode(os.path.normcase(str(worktree.common))))
+    head_sha = (
+        None
+        if worktree.head.startswith("unborn:")
+        else _read(worktree.root, "rev-parse", "--verify", "HEAD")
+    )
+
+    handoff = read_handoff_context(worktree)
+    registry = read_decision_registry(worktree)
+    runtime = read_runtime_context(worktree, home, repo_key)
+
+    canonical_payload, snapshot_hash, markdown, warnings = _assemble_snapshot_state(
+        worktree=worktree,
+        repo_key=repo_key,
+        head_sha=head_sha,
+        handoff=handoff,
+        registry=registry,
+        runtime=runtime,
+        budget_bytes=budget_bytes,
+        scope_filter=scope_filter,
+    )
     timestamp = generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     result = dict(canonical_payload)
@@ -801,7 +879,7 @@ def build_snapshot(
         {
             "snapshot_hash": snapshot_hash,
             "generated_at": timestamp,
-            "warnings": sorted(warnings),
+            "warnings": warnings,
             "mode": mode,
             "handoff_status": handoff.status,
             "session_id": handoff.session_id,
@@ -811,9 +889,166 @@ def build_snapshot(
     return result
 
 
-def command(args: Any) -> tuple[dict[str, Any] | str, int]:
-    """Execute read-only context bootstrap or snapshot CLI subcommands."""
+def reconcile_context(
+    project: Path,
+    home: Path,
+    *,
+    expected_snapshot_hash: str | None = None,
+    budget_bytes: int = DEFAULT_BUDGET_BYTES,
+    scope_filter: str | None = None,
+) -> dict[str, Any]:
+    """Compare Git, handoff, decision registry, and immutable runtime state without mutating disk."""
+    if type(budget_bytes) is not int or not (MIN_BUDGET_BYTES <= budget_bytes <= MAX_BUDGET_BYTES):
+        raise ContextError(
+            "invalid_budget_bytes",
+            f"budget_bytes must be between {MIN_BUDGET_BYTES} and {MAX_BUDGET_BYTES}",
+        )
+    if scope_filter is not None and scope_filter not in SCOPES:
+        raise ContextError("invalid_scope_filter", f"Unsupported scope filter: {scope_filter}")
+    if expected_snapshot_hash is not None and (
+        not isinstance(expected_snapshot_hash, str)
+        or not _SHA256_HEX_RE.fullmatch(expected_snapshot_hash)
+    ):
+        raise ContextError("invalid_snapshot_hash", "expected_snapshot_hash must be a 64-char hex SHA-256")
+
+    worktree = local_worktree(project)
+    repo_key = digest(os.fsencode(os.path.normcase(str(worktree.common))))
+    head_sha = (
+        None
+        if worktree.head.startswith("unborn:")
+        else _read(worktree.root, "rev-parse", "--verify", "HEAD")
+    )
+    safe_branch = redact_text(worktree.head)
+
+    handoff = read_handoff_context(worktree)
+    runtime = read_runtime_context(worktree, home, repo_key)
+
+    findings: set[str] = set()
+    warnings: set[str] = set()
+    warnings.update(runtime.warnings)
+    warnings.update(handoff.warnings)
+
+    registry: DecisionRegistryContext | None
     try:
+        registry = read_decision_registry(worktree)
+    except ContextError as exc:
+        registry = None
+        if "Duplicate decision id" in exc.detail:
+            findings.add("decision_conflict")
+        else:
+            findings.add("decision_registry_invalid")
+    else:
+        warnings.update(registry.warnings)
+        if _check_decision_conflicts(registry.decisions):
+            findings.add("decision_conflict")
+
+    if not handoff.present:
+        findings.add("handoff_missing")
+    else:
+        actual_branch_digest = digest(worktree.head.encode("utf-8"))
+        if handoff.branch_digest is not None and handoff.branch_digest != actual_branch_digest:
+            findings.add("handoff_revision_drift")
+        elif handoff.branch_digest is None and handoff.branch and handoff.branch != safe_branch:
+            findings.add("handoff_revision_drift")
+        if handoff.revision and head_sha and not head_sha.startswith(handoff.revision):
+            findings.add("handoff_revision_drift")
+
+    if handoff.roster_digest is not None and runtime.roster_digest is not None:
+        if handoff.roster_digest != runtime.roster_digest:
+            findings.add("roster_mismatch")
+    elif runtime.roster and handoff.roster and runtime.roster != handoff.roster:
+        findings.add("roster_mismatch")
+
+    unreadable_runtime = sorted(set(runtime.warnings) & _UNREADABLE_RUNTIME_WARNINGS)
+    if not unreadable_runtime:
+        if runtime.pending_handoff_sync > 0:
+            findings.add("pending_handoff_sync")
+        if runtime.open_tasks:
+            findings.add("unfinished_tasks")
+
+    current_snapshot_hash: str | None = None
+    decisions_hash: str | None = None
+    approved_count = 0
+    total_decisions = 0
+    if registry is not None:
+        decisions_hash = registry.decisions_hash
+        total_decisions = len(registry.decisions)
+        approved_count = sum(1 for item in registry.decisions if item["status"] == "approved")
+        if not unreadable_runtime:
+            _, current_snapshot_hash, _, state_warnings = _assemble_snapshot_state(
+                worktree=worktree,
+                repo_key=repo_key,
+                head_sha=head_sha,
+                handoff=handoff,
+                registry=registry,
+                runtime=runtime,
+                budget_bytes=budget_bytes,
+                scope_filter=scope_filter,
+            )
+            warnings.update(state_warnings)
+
+    if expected_snapshot_hash is not None and not unreadable_runtime and (
+        current_snapshot_hash is None or current_snapshot_hash != expected_snapshot_hash
+    ):
+        findings.add("snapshot_stale")
+
+    # Report non-blocking warnings separately from actionable drift findings.
+    warnings.difference_update({"handoff_missing", "roster_mismatch", "pending_handoff_sync"})
+    ordered_findings = sorted(findings)
+    if ordered_findings:
+        status = "drift_detected"
+    elif unreadable_runtime:
+        status = "incomplete"
+    else:
+        status = "clean"
+    action_codes = ordered_findings + [code for code in unreadable_runtime if code not in findings]
+    recommended_actions = [
+        {"code": code, "action": _RECONCILE_ACTIONS[code]}
+        for code in action_codes
+    ]
+    return {
+        "schema_version": 1,
+        "mode": "reconcile",
+        "read_only": True,
+        "status": status,
+        "repository": repo_key,
+        "worktree": worktree.key,
+        "branch": safe_branch,
+        "head_sha": head_sha,
+        "handoff_hash": handoff.handoff_hash,
+        "decisions_hash": decisions_hash,
+        "snapshot_hash": current_snapshot_hash,
+        "expected_snapshot_hash": expected_snapshot_hash,
+        "handoff_status": handoff.status,
+        "session_id": handoff.session_id,
+        "findings": ordered_findings,
+        "warnings": sorted(warnings),
+        "counts": {
+            "open_tasks": None if unreadable_runtime else len(runtime.open_tasks),
+            "pending_handoff_sync": None if unreadable_runtime else runtime.pending_handoff_sync,
+            "approved_decisions": approved_count,
+            "total_decisions": total_decisions,
+        },
+        "recommended_actions": recommended_actions,
+    }
+
+
+def command(args: Any) -> tuple[dict[str, Any] | str, int]:
+    """Execute read-only context bootstrap, snapshot, or reconcile CLI subcommands."""
+    try:
+        if args.action == "reconcile":
+            report = reconcile_context(
+                args.project,
+                args.home,
+                expected_snapshot_hash=args.expected_snapshot_hash,
+                budget_bytes=args.budget_bytes,
+                scope_filter=args.scope,
+            )
+            if report["status"] == "clean":
+                return report, 0
+            if report["status"] == "incomplete":
+                return report, 3
+            return report, 2
         snapshot = build_snapshot(
             args.project,
             args.home,
