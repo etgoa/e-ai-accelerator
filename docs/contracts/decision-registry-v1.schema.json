@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "updated_at",
+    "decisions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "decisions": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "status",
+          "scope",
+          "decision",
+          "rationale",
+          "constraints",
+          "references"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DEC-[0-9]{3,}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "approved",
+              "superseded",
+              "deprecated"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "architecture",
+              "api",
+              "data",
+              "ui",
+              "infra",
+              "process",
+              "product"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "constraints": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "approved_by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          },
+          "supersedes": {
+            "type": "string",
+            "pattern": "^DEC-[0-9]{3,}$"
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 260
+            }
+          }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "status": {
+                "const": "proposed"
+              },
+              "approved_at": false
+            }
+          },
+          {
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "superseded",
+                  "deprecated"
+                ]
+              }
+            },
+            "required": [
+              "approved_by",
+              "approved_at"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

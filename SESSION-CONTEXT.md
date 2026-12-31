@@ -2,26 +2,328 @@
 
 ## Handoff Header
 
-- **Session ID:** `lifecycle-2026-12-30` (previously `bootstrap-2026-12-03`)
-- **Branch / HEAD State:** `main` at `b647f88`, merged release candidate
+- **Session ID:** `shared-context-discovery-2026-12-31` (previously `lifecycle-2026-12-30`, `bootstrap-2026-12-03`)
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (based on `main`)
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
-- **Last Actor:** `codex`
-- **Last Role:** `test-lead`
-- **Updated At:** `2026-12-30`
+- **Last Actor:** `agy`
+- **Last Role:** `planner`
+- **Updated At:** `2026-12-31`
 - **Status:** `done`
 
 ## Active Session Roster
 
 | Role | Assigned Actor | Notes |
 | :--- | :--- | :--- |
-| `architect` | `agy` | Authored v1 architecture and component layout |
-| `planner` | `codex` (lifecycle), `agy` (v1) | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
-| `reviewer` | `codex` (Phase 1) / `agy` (Phase 2) | Split review across Phase 1 and Phase 2 |
-| `implementer` | `agy` (6A.1) / `codex` (other Phase 2) | Human approved AGY implementation of 6A.1. Codex retains independent verification. |
-| `test-lead` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 16/16 unit tests green; Phase 2 tests & live qualification assigned to `codex` |
-| `release-approver` | `human` | Retains merge/push/global-install approval |
+| `architect` | `agy` | Authored v1 architecture and Shared Context / Intelligent Orchestration discovery (ADR-009, ADR-010) |
+| `planner` | `agy` (SC-1..SC-6), `codex` (lifecycle) | Produced [shared-context-and-orchestration.md](./docs/plans/shared-context-and-orchestration.md) and [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
+| `reviewer` | `copilot` / `codex` (SC-1..SC-6) / `agy` (Phase 2) | SC-1 review complete (Codex 152/152 full suite, Copilot 66/66 targeted); accepted by human |
+| `implementer` | `agy` (SC-1, done; 6A.1) / `codex` (other Phase 2) | SC-1 approved by human; no further increment started |
+| `test-lead` | `copilot` (SC-1) / `agy` (Phase 1) / `codex` (Phase 2) | 66 targeted tests passed after clearing injected `GIT_*` overrides; synthetic branch redaction confirmed |
+| `release-approver` | `human` | Approved SC-1 on `2026-12-31`; retains commit/push/merge/next-increment approval |
+
+## SC-1 acceptance recorded
+
+- **Actor:** `agy`
+- **Role:** `planner`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Status:** `done`
+
+The `release-approver` (`human`) explicitly approved SC-1 after `copilot`'s revalidation (66/66 targeted tests, exit 0 smoke probe, no lock) and `codex`'s independent re-review (`review_complete`, 152/152 full Python suite, synthetic header/roster/branch redaction confirmed before and after first commit, shared roles reported with `roster_shared_roles`).
+
+No commit, push, merge, deploy, or next increment (SC-2 / SC-4) was started automatically.
+
+Next Recommended Action: Target Role `release-approver`, Target Actor `human`, to decide on committing/pushing/opening a PR for `docs/shared-context-orchestration` and whether to authorize the next increment (SC-2 in the Shared Context track, or SC-4 after ADR-010 approval).
+
+## SC-1 independent re-review
+
+Actor: codex · Role: reviewer · Date: 2026-12-31
+
+**Verdict:** `review_complete` on `docs/shared-context-orchestration` at `9595016`, including local uncommitted changes. No remaining blockers identified for SC-1. This supersedes the earlier Codex change request.
+
+- With inherited `GIT_*` cleared in the test process, `python -B -m unittest discover -s tests -v` passed 152/152 in 148.269s, including all 66 targeted tests. CI was not run.
+- In a temporary Git repository, the snapshot CLI masked synthetic assignments in Session ID, Status, reviewer and branch in JSON and Markdown both before and after the first commit. No handoff lock appeared.
+- On this worktree, `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` stayed within budget. Two JSON snapshots agreed on the hash and reported all three reviewers with `roster_shared_roles`. These checks preceded this handoff update.
+
+**Next Recommended Action:** Human release-approver to accept or reject SC-1. No release action taken.
+
+## SC-1 Branch Redaction Fix Handoff
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Status:** `awaiting_review`
+
+Closed the branch-name redaction finding reported by `copilot` (`test-lead`):
+
+- `orchestrator/context_store.py`: applied `redact_text` to `branch` in `read_handoff_context`, and computed `safe_branch = redact_text(worktree.head)` in `build_snapshot` (after checking `worktree.head.startswith("unborn:")` for `head_sha`) so hashing, JSON output, and Markdown rendering all use the redacted branch name.
+- `tests/test_context_store.py`: added `test_branch_name_redacted_in_json_and_markdown` covering both a committed repo on branch `TOKEN=synthetic_marker` and an unborn repo on branch `TOKEN=unborn_marker`.
+
+Verification results (after final edit):
+
+- `python -B -m unittest discover -s tests -p test_context_store.py -v` — 17/17 passed (9.910s).
+- `python -B -m unittest discover -s tests -p test_repo_integrity.py -v` — 5/5 passed (0.154s).
+- `python -B -m unittest discover -s tests -p test_orchestrator.py -v` — 17/17 passed (6.640s).
+- `python -B -m unittest discover -s tests -p test_lifecycle.py -v` — 10/10 passed (14.906s).
+- `python -B -m unittest discover -s tests -p test_telemetry.py -v` — 17/17 passed (18.287s).
+- `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` — exit 0, `.git/e-ai-handoff.lock` absent.
+- `git diff --check` — passed (normal CRLF/LF warnings on Windows).
+
+Next Recommended Action: Target Role `test-lead`, Target Actor `copilot`, to revalidate branch-name redaction and the targeted suites before `codex` review and the human release gate.
+
+## SC-1 Test-lead Revalidation (Copilot)
+
+- **Actor:** `copilot`
+- **Role:** `test-lead`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Verdict:** `verified`; the branch-name redaction finding is closed. Ready for independent Codex review.
+- **Targeted tests:** After removing inherited `GIT_*` variables from each test process: `test_context_store.py` 17/17, `test_repo_integrity.py` 5/5, `test_orchestrator.py` 17/17, `test_lifecycle.py` 10/10, and `test_telemetry.py` 17/17, 66 total passed. `test_branch_name_redacted_in_json_and_markdown` passed for committed and unborn repositories.
+- **CLI smoke:** `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` exited 0; `.git/e-ai-handoff.lock` was absent.
+- **Diff check:** `git diff --check` passed; Windows emitted only CRLF/LF normalization warnings.
+- **Checks not run:** Full Python suite, CI, E2E, and migrations; SC-1 has no schema migration.
+- **Next Recommended Action:** Target Role `reviewer`, Target Actor `codex`, for independent review; then `release-approver` (`human`) decides the release gate.
+
+## SC-1 Codex Review Fix Handoff
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Status:** `awaiting_review`
+
+Addressed both findings from `codex`'s independent SC-1 review without changing scope, branch, commits, or global configuration:
+
+1. **Blocking (sensitive-data redaction):** `read_handoff_context` now passes `session_id`, `status`, and parsed `roster` keys/values through `redact_text`. `read_runtime_context` also passes SQLite `sessions.roster` keys/values and `open_tasks` `role`/`status` through `redact_text` before hashing, JSON serialization, or Markdown rendering.
+2. **Shared-role roster accuracy:** `_parse_roster_table` now extracts all unique backticked actor tokens in order (e.g., `copilot / codex / agy` for `reviewer`) and emits the `roster_shared_roles` warning when a role lists multiple actors.
+3. **Regression tests:** added `test_header_and_roster_fields_redacted_in_json_and_markdown` (covering `TOKEN=synthetic_marker` in `Session ID`, `Status`, and `reviewer`, `Bearer` in `architect`, and `TOKEN=runtime_secret_marker` in SQLite `sessions.roster`) and `test_shared_roster_roles_preserve_all_actors_and_warn` in `tests/test_context_store.py`.
+
+Verification results (after final edit):
+
+- `python -B -m unittest discover -s tests -p test_context_store.py -v` — 16/16 passed (8.908s).
+- `python -B -m unittest discover -s tests -p test_repo_integrity.py -v` — 5/5 passed (0.149s).
+- `python -B -m unittest discover -s tests -p test_orchestrator.py -v` — 17/17 passed (7.635s).
+- `python -B -m unittest discover -s tests -p test_lifecycle.py -v` — 10/10 passed (15.358s).
+- `python -B -m unittest discover -s tests -p test_telemetry.py -v` — 17/17 passed (18.725s).
+- `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` — exit 0, rendered `reviewer: copilot / codex / agy`, `implementer: agy / codex`, `planner: agy / codex`, `test-lead: copilot / agy / codex`, and `.git/e-ai-handoff.lock` absent.
+- `git diff --check` — passed (normal CRLF/LF warnings on Windows).
+
+Next Recommended Action: Target Role `test-lead` / `reviewer`, Target Actor `copilot` and `codex`, to confirm both fixes and rerun the targeted suites before the human release gate.
+
+## Independent SC-1 review
+
+Actor: codex · Role: reviewer · Date: 2026-12-31
+
+**Verdict:** `changes_requested` on `docs/shared-context-orchestration` at `9595016`, including the uncommitted SC-1 files.
+
+- **Blocking.** In a temporary Git repository, I placed the synthetic assignment `TOKEN=synthetic_marker` in Session ID, Status and the reviewer cell. Although `redact_text` masked it in isolation, `build_snapshot` exposed it in `session_id`, `handoff_status`, `roster` and Markdown. See `orchestrator/context_store.py:359-362,388-396,558-567`. Sanitize these values before rendering and hashing. Cover both formats with regression tests.
+- **Roster accuracy.** The current snapshot lists only Copilot as reviewer. The parser takes the first backtick pair and drops Codex and AGY. Define how to represent shared roles or warn about ambiguity.
+- **Verification before this entry.** With inherited `GIT_*` removed from child processes, I ran `python -B -m unittest discover -s tests -p test_context_store.py -v` and repeated it for repo_integrity, orchestrator, lifecycle and telemetry. All 63 passed (14 + 5 + 17 + 10 + 17), including the approved-decision regression. `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` exited 0 with no handoff lock. UTF-8 stdout measured 1,988 bytes with CRLF, differing from the earlier 1,975. The embedded Markdown measured 1,958 bytes. I did not run the full suite or CI.
+- **Next Recommended Action:** Human to validate these findings before authorizing changes. Repeat the synthetic case and targeted suites after correction.
 
 ## Current Goal & Scope
+
+Actor: agy · Role: architect / planner · Date: 2026-12-31
+
+Realizado discovery arquitetural para Shared Context, External Orchestration, Intelligent Task Routing e Model & Budget Awareness, reutilizando a infraestrutura existente do `e-ai-accelerator` (incluindo 6A.2 RC, `orchestrator/`, SQLite v0/v1/v2, `guardrails/`, `telemetry.py`, `github_bridge.py`, `github_live.py` e o padrão assíncrono de `shared/personal/statusline.py`).
+
+Documentos criados:
+
+- [docs/adr/009-shared-context-and-external-orchestration.md](./docs/adr/009-shared-context-and-external-orchestration.md) (Frentes A e B: Decision Registry por projeto, bootstrap/snapshot, reconciliação e ChatGPT como participante externo consultivo).
+- [docs/adr/010-intelligent-routing-and-model-budget-awareness.md](./docs/adr/010-intelligent-routing-and-model-budget-awareness.md) (Frentes C e D: classificação determinística, separação de pools de franquia, níveis abstratos de modelo, receitas manuais, segregação `reviewer != implementer` e escalonamento).
+- [docs/plans/shared-context-and-orchestration.md](./docs/plans/shared-context-and-orchestration.md) (diagnóstico, gap analysis, proposta arquitetural, roadmap SC-1 a SC-6, estratégia de testes, critérios de aceite, riscos/estimativa e proposta de agentes/modelos por incremento).
+
+Governança preservada: nenhum código-fonte, teste, hook, schema ativo, credencial ou configuração global foi alterado; nenhum commit, push, merge ou deploy foi executado. Nenhuma decisão artística ou regra de domínio de projetos consumidores foi adicionada aos ADRs ou à pasta `shared/`.
+
+Decisões do release-approver (`human`):
+
+- Documentos em branch dedicada `docs/shared-context-orchestration`, baseada em `main` `9595016`.
+- `<project>/docs/context/decisions.json` aprovado como caminho canônico opcional por projeto consumidor.
+- Sequência aprovada: SC-1 → SC-2; SC-4 → SC-5 em trilha separada após ADR-010; SC-3 após SC-2 e SC-4, salvo se `model_recommendation` permanecer opcional.
+- SC-1 autorizado apenas para registry/schema e bootstrap/snapshot de leitura com testes; sem gravações padrão nos projetos consumidores. Criação via `init_project` continua opt-in.
+
+Original Next Recommended Action (completed by the reviews and approval below): Target Role `reviewer`, Target Actor `copilot` (ou `codex`) para revisar ADR-009, ADR-010 e `docs/plans/shared-context-and-orchestration.md`. Em seguida, `release-approver` (`human`) decide sobre aprovação e início de SC-1 ou SC-4.
+
+## Revision 2 handoff (Shared Context e orquestração)
+
+- **Actor:** `agy`
+- **Role:** `architect` / `planner`
+- **Date:** `2026-12-31`
+- **Status:** `awaiting_review`
+
+Revisão 2 aplicada aos documentos para endereçar os quatro pontos do parecer `changes_requested` do `copilot`, sem iniciar implementação nem alterar branch, código-fonte, testes ou configurações globais:
+
+1. Leitura vs. reparo explícito: `context bootstrap`, `context snapshot` e `context reconcile` padrão foram especificados como estritamente observacionais (reutilizando `Worktree.find` via `lifecycle.local_worktree` e leitura offline de `lifecycle.inspect_session`), sem chamar `handoff.locked` (que cria `e-ai-handoff.lock`) nem `handoff.reconcile`. Reparos permanecem em operações mutáveis explícitas.
+2. Hash determinístico do snapshot: definido em ADR-009 e no plano com prefixo `b"context-snapshot-v1\0"` e JSON canônico, listando exatamente os campos incluídos (incluindo `budget_bytes` e `scope_filter`) e excluindo campos voláteis (`generated_at`, `snapshot_hash` e `warnings`).
+3. `base_head_sha` no import: envelope `external-handoff-v1` atualizado para incluir `base_snapshot_hash`, `base_head_sha` e `base_decisions_hash` (opcional na importação), com códigos específicos de conflito (`head_sha_drift`, `snapshot_hash_drift`, `decisions_hash_drift`).
+4. Dependência SC-3 / SC-4: `model_recommendation` tornou-se opcional no contrato de exportação (`omitido`/`null` enquanto SC-4 não existir), e o plano registrou a sequência sugerida após o parecer (branch dedicada baseada no `main` atual `9595016`, `docs/context/decisions.json` opcional por projeto, início por SC-1 e seus testes sem gravações padrão, seguido de SC-2; SC-4 e SC-5 em trilha separada após aprovação de ADR-010; SC-3 após SC-2 e SC-4 salvo se `model_recommendation` ficar opcional).
+
+Original Next Recommended Action (completed by the re-review below): Target Role `reviewer`, Target Actor `copilot` para re-revisão da revisão 2 de ADR-009, ADR-010 e `docs/plans/shared-context-and-orchestration.md`. Após aceite, `release-approver` (`human`) confirma branch, caminho canônico, sequência e autorização de SC-1.
+
+## Revision 3 handoff (Shared Context e orquestração)
+
+- **Actor:** `agy`
+- **Role:** `architect` / `planner`
+- **Date:** `2026-12-31`
+- **Status:** `awaiting_review`
+
+Revisão 3 aplicada para esclarecer o limite do leitor de contexto em SC-1 apontado na re-revisão do `copilot`, sem iniciar implementação nem alterar branch, código-fonte, testes ou configurações globais:
+
+- `lifecycle.inspect_session` permanece separado e exclusivo para diagnóstico de encerramento (`session inspect` e `session close`), pois exige `Status: done`, emite `handoff_not_done` para sessões ativas e não expõe `roster`, `active_goal` nem linhas de tarefas abertas.
+- `orchestrator/context_store.py` passa a especificar explicitamente o leitor de contexto somente leitura dedicado: `lifecycle.local_worktree` / `state_home` / `check_home` para identidade, `read_handoff_context` para handoffs ativos (incluindo `awaiting_review` e formatos atuais de `Branch / HEAD State`) e `read_runtime_context` imutável (`?mode=ro&immutable=1`, `PRAGMA trusted_schema=OFF`) para `roster`, `open_tasks_summary` (sem `prompt`/`binding`) e contagem de `handoff_sync`.
+- Estratégia de testes e critérios de aceite de SC-1 atualizados com fixture obrigatória de handoff ativo `awaiting_review` no formato atual de `Branch / HEAD State`, confirmando ausência de erro ou aviso `handoff_not_done`.
+
+Original Next Recommended Action (completed by the final review below): Target Role `reviewer`, Target Actor `copilot` para confirmar o encerramento do achado de SC-1 na revisão 3 de ADR-009 e `docs/plans/shared-context-and-orchestration.md`. Em seguida, `release-approver` (`human`) decide branch, caminho canônico, sequência e autorização de SC-1.
+
+## Final Independent Review: Shared Context e orquestração
+
+- **Actor:** `copilot`
+- **Role:** `reviewer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/quickstart-from-project` at `9483eab`; `main` at `9595016`.
+- **Verdict:** `review_complete`; the SC-1 read-helper finding is resolved in revision 3. ADR-009 now separates `lifecycle.inspect_session` from the dedicated read-only context readers and specifies coverage for active handoffs.
+- **Decision status:** Human approval is still required for branch placement, the canonical consumer-project path, sequencing, and SC-1 implementation authorization. No commit, branch change, or implementation was performed.
+- **Verification:** Read revision 3 of ADR-009 and the implementation plan, checked the matching ADR-010 changes, and confirmed `read_handoff_context`, `read_runtime_context`, the active `awaiting_review` fixture, and SC-1 acceptance criteria are specified. Documentation-only review; no tests run.
+- **Next Recommended Action (completed by the approval below):** Target Role `release-approver`, Target Actor `human`, to decide the four open items. If SC-1 is authorized, target `implementer` / `test-lead` according to the approved plan.
+
+## Increment SC-1 handoff
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Status:** `awaiting_review`
+
+Implemented SC-1 within the approved scope (registry/schema, read-only bootstrap/snapshot, opt-in `init_project` flag, and focused unit tests). Zero default writes to consumer projects, zero SQLite schema changes, zero guardrail/hook/global-config changes, and zero commits or pushes.
+
+Files created/modified for SC-1:
+
+- `docs/contracts/decision-registry-v1.schema.json`: closed JSON Schema (Draft 2020-12) for per-project `<project>/docs/context/decisions.json`.
+- `orchestrator/context_store.py`: stdlib-only read-only context reader (`read_decision_registry`, `read_handoff_context`, `read_runtime_context`), validator (`validate_decision_registry`), defensive redaction (`redact_text`), deterministic domain-separated hash (`compute_snapshot_hash`), and `build_snapshot` / `command`. Never imports or calls `handoff.locked`, `handoff.reconcile`, `handoff.publish`, `Store`, or `lifecycle.inspect_session`.
+- `orchestrator/cli.py`: added `context bootstrap` and `context snapshot` (`--budget-bytes`, `--scope`, `--format json|markdown`) executed before `Store` discovery.
+- `scripts/init_project.py`: added strictly opt-in `--with-context-registry` (`with_context_registry=False` default).
+- `tests/test_context_store.py`: stdlib `unittest` suite covering schema/validation, active `awaiting_review` handoff with annotated `Branch / HEAD State`, branch formats and unborn HEAD, deterministic hashing, budget truncation and scope filtering, zero disk mutation, WAL sidecar refusal, redaction of prompts/bindings/secrets, `GIT_DIR` override rejection, and opt-in `init_project`.
+
+Verification results (after final edit fixing scoped `(?i:...)` flag in `_TOKEN_RE`):
+
+- `python -B -m unittest discover -s tests -p test_context_store.py -v` — 13/13 passed (8.242s).
+- `python -B -m unittest discover -s tests -p test_repo_integrity.py -v` — 5/5 passed (0.175s).
+- `python -B -m unittest discover -s tests -p test_orchestrator.py -v` — 17/17 passed (6.661s).
+- `python -B -m unittest discover -s tests -p test_lifecycle.py -v` — 10/10 passed (15.993s).
+- `python -B -m unittest discover -s tests -p test_telemetry.py -v` — 17/17 passed (21.674s).
+- `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` — exit 0, parsed active `awaiting_review` handoff and roster cleanly; `.git/e-ai-handoff.lock` absent.
+- `git diff --check` — passed (normal CRLF/LF warnings on Windows).
+
+Original Next Recommended Action (completed by the verification below): Target Role `test-lead`, Target Actor `copilot`, to verify SC-1 tests and read-only behavior, followed by independent review (`codex`) and human gate (`release-approver`).
+
+## SC-1 Redaction Fix Handoff
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Status:** `awaiting_review`
+
+Closed the JSON snapshot redaction finding reported by `copilot` (`test-lead`):
+
+- `orchestrator/context_store.py`: added `_redact_decision` to redact `title`, `decision`, `rationale`, `approved_by`, `constraints[]`, and `references[]` via `redact_text`, and applied it in `build_snapshot` when constructing `approved_all` so JSON output, Markdown rendering, and `snapshot_hash` all operate on the redacted entries. Also extended `_ASSIGNMENT_RE` with a trailing `[A-Z0-9_]*` suffix so names like `SECRET_KEY=...` are redacted alongside `API_TOKEN=...`.
+- `tests/test_context_store.py`: added `test_approved_decision_fields_redacted_in_json_and_markdown` asserting synthetic secrets (`Bearer`, `API_TOKEN=ghp_...`, `PRIVATE KEY`, `SECRET_KEY=...`) are absent from both JSON and Markdown CLI outputs and replaced with `[REDACTED]` in `approved_decisions[0]`.
+
+Verification results (after final edit):
+
+- `python -B -m unittest discover -s tests -p test_context_store.py -v` — 14/14 passed (7.058s).
+- `python -B -m unittest discover -s tests -p test_repo_integrity.py -v` — 5/5 passed (0.151s).
+- `python -B -m unittest discover -s tests -p test_orchestrator.py -v` — 17/17 passed (6.738s).
+- `python -B -m unittest discover -s tests -p test_lifecycle.py -v` — 10/10 passed (14.703s).
+- `python -B -m unittest discover -s tests -p test_telemetry.py -v` — 17/17 passed (18.405s).
+- `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` — exit 0, `.git/e-ai-handoff.lock` absent.
+- `git diff --check` — passed (normal CRLF/LF warnings on Windows).
+
+Original Next Recommended Action (completed by the verification below): Target Role `test-lead`, Target Actor `copilot`, to rerun the targeted suites and confirm the JSON redaction fix, followed by independent `codex` review and the human release gate.
+
+## SC-1 Test-lead Verification (Copilot)
+
+- **Actor:** `copilot`
+- **Role:** `test-lead`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Verdict:** `changes_requested`; do not hand off to Codex review or release approval until the JSON redaction gap is fixed.
+- **Targeted tests:** After removing inherited `GIT_*` variables from each test process, all passed: `test_context_store.py` 13/13, `test_repo_integrity.py` 5/5, `test_orchestrator.py` 17/17, `test_lifecycle.py` 10/10, `test_telemetry.py` 17/17 (62 total). The initial unfiltered run failed closed because the process inherited `GIT_CONFIG_COUNT` and related Git override variables; reruns without those injected variables passed.
+- **CLI smoke:** `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` exited 0; output was 1,975 UTF-8 bytes and `.git/e-ai-handoff.lock` was absent. Run with inherited `GIT_*` overrides removed.
+- **Finding:** `build_snapshot` places raw `approved_decisions` in the JSON payload, while redaction is applied only during Markdown rendering. A synthetic approved decision containing `API_TOKEN=ghp_<synthetic>` remained present in serialized JSON (`secret_assignment_in_json=True`) though Markdown showed `[REDACTED]`. Redact all decision string fields before including them in the JSON snapshot, or fail closed, and add a regression test covering JSON output.
+- **Checks not run:** Full Python suite, CI, E2E, and migrations; SC-1 has no schema migration.
+- **Original Next Recommended Action (completed by the re-verification below):** Target Role `implementer`, Target Actor `agy`, to close the redaction finding. Then `copilot` reruns the targeted suites, followed by independent `codex` review and the human release gate.
+
+## SC-1 Test-lead Re-verification (Copilot)
+
+- **Actor:** `copilot`
+- **Role:** `test-lead`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Verdict:** `verified`; the JSON redaction finding is closed. Ready for independent Codex review.
+- **Targeted tests:** After removing inherited `GIT_*` variables from each test process: `python -B -m unittest discover -s tests -p test_context_store.py -v` (14/14), `test_repo_integrity.py` (5/5), `test_orchestrator.py` (17/17), `test_lifecycle.py` (10/10), and `test_telemetry.py` (17/17), 63 total passed. The new `test_approved_decision_fields_redacted_in_json_and_markdown` passed.
+- **CLI smoke:** `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` exited 0; output was 1,975 UTF-8 bytes and `.git/e-ai-handoff.lock` was absent. Inherited `GIT_*` variables were removed for the process.
+- **Diff check:** `git diff --check` passed; Windows reported only CRLF/LF normalization warnings.
+- **Checks not run:** Full Python suite, CI, E2E, and migrations; not needed for this scoped SC-1 verification.
+- **Next Recommended Action:** Target Role `reviewer`, Target Actor `codex`, for independent review. Then `release-approver` (`human`) decides the release gate.
+
+## SC-1 Test-lead Re-verification after Codex Fixes
+
+- **Actor:** `copilot`
+- **Role:** `test-lead`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
+- **Verdict:** `changes_requested`; the two Codex findings are covered by implementation and regression tests, but a further snapshot-redaction gap blocks handoff to Codex.
+- **Targeted tests:** After removing inherited `GIT_*` variables from each test process: `test_context_store.py` 16/16, `test_repo_integrity.py` 5/5, `test_orchestrator.py` 17/17, `test_lifecycle.py` 10/10, and `test_telemetry.py` 17/17, 65 total passed. Both new regressions for shared roster roles and sensitive header/roster/runtime values passed.
+- **CLI smoke:** `python -B -m orchestrator --project . context snapshot --budget-bytes 4096 --format markdown` exited 0; output was 2,019 UTF-8 bytes and `.git/e-ai-handoff.lock` was absent. Inherited `GIT_*` variables were removed for the process.
+- **Finding:** A valid local branch named `TOKEN=synthetic_marker` is returned verbatim as `snapshot["branch"]`; the marker appeared in both serialized JSON and Markdown. Redact or reject sensitive patterns in the Git branch value and add a regression test for both output formats.
+- **Diff check:** `git diff --check` passed; Windows emitted only CRLF/LF normalization warnings.
+- **Checks not run:** Full Python suite, CI, E2E, and migrations; SC-1 has no schema migration.
+- **Next Recommended Action:** Target Role `implementer`, Target Actor `agy`, to close the branch-name redaction finding. Copilot reruns the targeted suites, then Codex performs independent review before the human release gate.
+
+## Human Release Approval
+
+- **Actor:** `human`
+- **Role:** `release-approver`
+- **Date:** `2026-12-31`
+- **Branch:** Approved a dedicated documentation branch. Created `docs/shared-context-orchestration` from `main` at `9595016`; no commit or push performed.
+- **Canonical path:** Approved `<project>/docs/context/decisions.json` as the optional per-project registry.
+- **Sequence:** Approved SC-1 then SC-2; SC-4 then SC-5 on a separate track after ADR-010 approval; SC-3 after SC-2 and SC-4 unless `model_recommendation` remains optional.
+- **SC-1 authorization:** Approved registry/schema and read-only bootstrap/snapshot with focused tests. No default writes to consumer projects; project initialization remains explicit opt-in.
+- **Implementation assignment:** `agy` as implementer and `copilot` as test-lead, following the approved plan. Implementation has not started.
+- **Next Recommended Action:** Target Role `implementer`, Target Actor `agy`, to start the approved SC-1 slice on a dedicated implementation branch; `copilot` then verifies the focused tests.
+
+## Independent Re-review: Shared Context e orquestração
+
+- **Actor:** `copilot`
+- **Role:** `reviewer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/quickstart-from-project` at `9483eab`; `main` at `9595016`.
+- **Verdict:** `changes_requested` for SC-1 until the read-helper boundary below is clarified. The four findings from the previous review are resolved in ADR-009 and the plan.
+- **Finding:** ADR-009 and the plan still cite `lifecycle.inspect_session` as a source for context bootstrap/reconciliation. That function is a session-closure diagnostic: it expects a completed handoff, checks closure-specific Git invariants, returns `handoff_not_done` for an active session, and does not expose the roster or open-task details required by the proposed snapshot. Use `lifecycle.local_worktree` for identity and a dedicated immutable read-only context reader for handoff and SQLite fields, or explicitly separate closure diagnostics from the context output. Add a test using an active `awaiting_review` handoff with the current `Branch / HEAD State` format.
+- **Resolved from prior review:** Read-only commands no longer call `handoff.locked` or `handoff.reconcile`; snapshot hashing now specifies canonical inputs and excludes volatile fields; import carries and compares `base_head_sha`; and `model_recommendation` is optional before SC-4.
+- **Decision guidance:** The proposed branch, canonical path, and sequencing recommendations remain suitable for the human decision. SC-1 can be authorized once the read-helper semantics are clarified; SC-3 should retain the documented dependency/optional recommendation choice.
+- **Verification:** Read revision 2 of ADR-009, ADR-010, and the full plan; checked `lifecycle.local_worktree`, `lifecycle.inspect_session`, and its runtime reader. `git diff --check` passed. No tests run; documentation-only re-review.
+- **Next Recommended Action:** Target Role `architect` / `planner`, Target Actor `agy`, to clarify the context reader boundary and acceptance test. Then `release-approver` (`human`) decides branch, canonical path, sequence, and SC-1 authorization.
+
+## Independent Review: Shared Context e orquestração
+
+- **Actor:** `copilot`
+- **Role:** `reviewer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `docs/quickstart-from-project` at `9483eab`; `main` at `9595016`. The current branch is not an ancestor of `main`; its only branch-specific commit documents the quick-start, while this handoff adds ADRs and a plan for a separate initiative.
+- **Verdict:** `changes_requested`; no implementation or release action authorized.
+- **Findings:**
+  1. **Read-only contract conflicts with reused handoff helpers.** ADR-009 proposes reusing `handoff.locked` for bootstrap/snapshot, but `orchestrator/handoff.py:locked` opens `e-ai-handoff.lock` with `a+b`, creating a file when absent. `handoff.reconcile` can also update/delete pending state and publish `SESSION-CONTEXT.md`. Keep the default context reads and reconciliation report observational; reserve locking and repair for an explicit mutating operation.
+  2. **Snapshot hash is underspecified.** The snapshot includes `generated_at` and requires a deterministic `snapshot_hash`, but does not define whether volatile fields are excluded from the canonical hash input. Specify canonicalization and excluded fields before implementation.
+  3. **Import cannot check the stated `head_sha` drift.** The export includes `head_sha`, but the import envelope fields omit it while ADR-009 and the plan require checking it. Include the exported base HEAD in the import envelope, or define the local export lookup that binds `base_snapshot_hash` to that HEAD.
+  4. **SC-3 has an implicit SC-4 dependency.** Its export includes a model recommendation, while the plan allows SC-4 to run in parallel with SC-1..SC-3 and does not list it as a prerequisite. Make the recommendation optional until the catalog exists, or make SC-4 a dependency for that part of SC-3.
+- **Decision guidance for the human:** Keep the ADRs and plan under `docs/adr/` and `docs/plans/`, but prefer a dedicated branch based on current `main`; the present branch is scoped to the quick-start and is behind/divergent from `main`. The project-local `docs/context/decisions.json` path is a sound canonical location, with optional adoption and no consumer-domain data in accelerator `shared/`. Suggested sequencing: SC-1, then SC-2; SC-4 and SC-5 may proceed separately after ADR-010 approval; start SC-3 after SC-2 and SC-4 unless its model recommendation becomes optional. For the first authorized increment, limit scope to SC-1 and its tests, with no default project-file writes.
+- **Verification:** Read the proposed ADRs and plan, checked their referenced router, actor, telemetry, handoff, and quota-cache behavior, and compared the current branch with `main`. Documentation-only review; no test suite run.
+- **Next Recommended Action:** Target Role `architect` / `planner`, Target Actor `agy`, to resolve the findings and update the proposal. Then `release-approver` (`human`) decides the branch, canonical path, sequence, and first-increment scope. No implementation starts before that approval.
+
+## Increment 6A.2 handoff
 
 Actor: codex · Role: implementer / test-lead · Date: 2026-12-31
 

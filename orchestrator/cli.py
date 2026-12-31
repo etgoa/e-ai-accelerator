@@ -172,6 +172,17 @@ def parser():
     close.add_argument("--confirm-stopped", action="store_true", help="all clients and prior owner stopped")
     close.add_argument("--no-pr", action="store_true", help="operator confirms no PR applies")
     session.add_parser("inspect", help="offline read-only snapshot")
+    context = groups.add_parser("context", help="read-only project context bootstrap and snapshot")
+    context_actions = context.add_subparsers(dest="action", required=True)
+    for name in ("bootstrap", "snapshot"):
+        sub = context_actions.add_parser(name)
+        sub.add_argument("--budget-bytes", type=int, default=8192)
+        sub.add_argument(
+            "--scope",
+            choices=("architecture", "api", "data", "ui", "infra", "process", "product"),
+            default=None,
+        )
+        sub.add_argument("--format", choices=("json", "markdown"), default="json")
     reassign = session.add_parser("reassign")
     reassign.add_argument("role", choices=ROLES)
     reassign.add_argument("actor", choices=ACTORS)
@@ -267,6 +278,15 @@ def main(argv=None):
         from .closure import command as close
         report, code = close(args)
         print(json.dumps(report, indent=2))
+        return code
+    if args.group == "context":
+        from .context_store import command as context_command
+
+        payload, code = context_command(args)
+        if isinstance(payload, str):
+            print(payload)
+        else:
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
         return code
     if args.group == "session" and args.action == "inspect":
         from .lifecycle import inspect_session
