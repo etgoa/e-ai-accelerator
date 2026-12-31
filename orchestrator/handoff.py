@@ -37,22 +37,23 @@ class Worktree:
                       + os.fsencode(os.path.normcase(str(self.root))))
 
     @classmethod
-    def find(cls, path):
+    def find(cls, path, *, reader=None):
+        read = git if reader is None else reader
         root, common, private = (
-            Path(line).resolve() for line in git(
+            Path(line).resolve() for line in read(
                 path, "rev-parse", "--path-format=absolute", "--show-toplevel",
                 "--git-common-dir", "--git-dir",
             ).splitlines()
         )
         try:
-            branch = git(root, "symbolic-ref", "-q", "--short", "HEAD")
+            branch = read(root, "symbolic-ref", "-q", "--short", "HEAD")
         except subprocess.CalledProcessError as error:
             if error.returncode != 1:
                 raise
-            head = "detached:" + git(root, "rev-parse", "HEAD")
+            head = "detached:" + read(root, "rev-parse", "HEAD")
         else:
             try:
-                git(root, "rev-parse", "--verify", "HEAD")
+                read(root, "rev-parse", "--verify", "HEAD")
             except subprocess.CalledProcessError:
                 head = "unborn:" + branch
             else:

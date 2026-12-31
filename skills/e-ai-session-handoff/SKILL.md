@@ -15,4 +15,7 @@ description: >-
    - Update `Last Actor` (`agy`, `codex`, `copilot`, `human`), `Last Role`, `Updated At`, and `Status`.
    - Record concise deliverables, exact test/command results, open questions, and the **Next Recommended Action** (`Target Role` + `Target Actor`).
    - Preserve prior review sections verbatim as an audit trail.
-5. **Archive Stale Logs:** When `SESSION-CONTEXT.md` exceeds ~180 lines or a milestone closes, archive older turns to `docs/session-archive/YYYY-MM/SESSION-<date>-<slug>.md` and link it in the Archive Pointer.
+5. **Legacy history:** For projects without managed closure, when `SESSION-CONTEXT.md` exceeds ~180 lines or a milestone closes, archive older turns to `docs/session-archive/YYYY-MM/SESSION-<date>-<slug>.md` and link it in the Archive Pointer.
+
+6. **Managed closure:** Preserve previous project history. Follow the accelerator's `orchestrator/README.md` for external archival. Require the matching receipt. A rescue copy does not close the session.
+7. **Temporary worktrees:** Have the operator record `worktree identity` while open. After closure, run `worktree eligibility` from the primary checkout against that registration. This report never authorizes removal. Require an external, single-use human decision and fresh recheck within five minutes. Keep the tree on ambiguity, pending writes or failed evidence. No automated removal.

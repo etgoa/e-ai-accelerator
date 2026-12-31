@@ -2,12 +2,12 @@
 
 ## Handoff Header
 
-- **Session ID:** `bootstrap-2026-12-03`
-- **Branch:** `main`
+- **Session ID:** `lifecycle-2026-12-30` (previously `bootstrap-2026-12-03`)
+- **Branch / HEAD State:** `main` at `d667435`
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
-- **Last Actor:** `agy`
-- **Last Role:** `implementer`
-- **Updated At:** `2026-12-09`
+- **Last Actor:** `codex`
+- **Last Role:** `test-lead`
+- **Updated At:** `2026-12-30`
 - **Status:** `review_complete`
 
 ## Active Session Roster
@@ -15,13 +15,128 @@
 | Role | Assigned Actor | Notes |
 | :--- | :--- | :--- |
 | `architect` | `agy` | Authored v1 architecture and component layout |
-| `planner` | `agy` | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
+| `planner` | `codex` (lifecycle), `agy` (v1) | Produced [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
 | `reviewer` | `codex` (Phase 1) / `agy` (Phase 2) | Split review across Phase 1 and Phase 2 |
 | `implementer` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 core complete; Phase 2 (`orchestrator/`) assigned to `codex` |
 | `test-lead` | `agy` (Phase 1) / `codex` (Phase 2) | Phase 1 16/16 unit tests green; Phase 2 tests & live qualification assigned to `codex` |
 | `release-approver` | `human` | Retains merge/push/global-install approval |
 
 ## Current Goal & Scope
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized only local tests for 6A and confirmed AGY review via agy --print with sanitized technical excerpts. No real GitHub repository, PR, profile credential or publication was used by the qualification. See ADR-008 and orchestrator/README.md.
+
+### Review record
+
+Codex initiated four non-interactive AGY 1.6.6 invocations directly from the terminal. These were separate reviewer prompts and responses, outside the orchestrator. Codex asked for analysis without tools or edits and applied the changes locally. No claim of sandbox enforcement or token usage measurement.
+
+1. ADR-008 draft. AGY requested explicit loopback isolation, curl limits, child environment and REST bindings.
+2. ADR-008 local revision. AGY approved with SAN and merge-base checks.
+3. Sanitized transport and REST excerpts. AGY requested distinct merge and base evidence and verification of the last comparison commit.
+4. Sanitized PR and comparison excerpts. AGY approved the synthetic scope. The last TLS review relied on reported results. AGY did not run the suite.
+
+### Execution
+
+- python -B -m unittest discover -s tests passed 118/118 in 137.888 seconds on Windows.
+- python -B -m orchestrator github qualify returned local_pass with curl 8.23.0, nine synthetic HTTPS reads and 15 refused redirects without a second request. Both github_verified and authorized were false.
+- python -B -m unittest discover -s tests -p test_github_read.py -v passed the initial 13 tests. The final targeted run without -v passed 14/14 after adding merge and tip evidence.
+- git diff --check passed with line-ending warnings. main at d667435, ahead 3, one worktree. No release or guardrail change.
+
+Open limits include external authentication, repository binding, live permissions and additional history shapes. No production transport was added.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize a future real read-only qualification for a named private target. Publication and 6B remain separate.
+
+## Increment 5 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 5, a read-only assessment. Codex added worktree identity and eligibility, a five-minute recheck, documentation and tests. Only the repository copy of the handoff skill changed. A human retains the external temporary register and single-use approval record. The CLI never authorizes or performs removal.
+
+The first AGY call timed out. AGY then requested explicit submodule checks, missing tracking classification and canonical upstream comparison. Codex addressed all three. AGY approved the corrections.
+
+- python -B -m unittest discover -s tests -v passed 104/104 in 129.406 seconds on Windows, including 16 eligibility tests.
+- python -B -m orchestrator worktree eligibility --base main --target . --registration invalid returned 2, primary_protected, authorized false, keep_worktree.
+- git diff --check passed with line-ending warnings. One worktree on main at d667435, ahead 3 and behind 0. All edits remain local.
+
+Only previously registered linked trees with verified local bare upstream evidence and no PR qualify for human review. The recheck digest is unsigned and no lock persists after the report. No automated removal, publication or release was authorized.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize a separate increment 6 transport qualification. No real network publication without specific approval.
+
+## Increment 4 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 4. Codex added session close and session rescue, private external archives, v2 reservations and receipts, terminal events, recovery and explicit successor runs. See orchestrator/README.md. The real project was only previewed. No real session was closed or migrated.
+
+AGY requested stronger update guards, protected directory DACLs, proof of successor compatibility, earlier home checks and crash recovery. Follow-up addressed the remaining runtime file race and rescue with an empty home. Final AGY verdict approved.
+
+- python -B -m unittest discover -s tests passed 88/88 in 101.449 seconds on Windows, including 12 archive tests with disposable local repositories.
+- python -B -m orchestrator session close returned 2, private_runtime_required, keep_worktree. No application on this checkout.
+- git diff --check passed with line-ending warnings. One worktree on main at d667435, three commits ahead of origin/main. No guardrail, hook or release changes.
+
+Closure currently requires operator-confirmed shutdown, no applicable PR, a trusted private home and direct proof from a local bare upstream. GitHub remotes remain blocked. Rescue only copies the handoff. A separate runtime recovery confirmation may precede reconciliation.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize increment 5, a worktree eligibility report only. No removal, live publishing or release authorized.
+
+## Increment 3 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 3 only. Codex added bridge preview and bridge simulate in orchestrator/github_bridge.py and cli.py, documented examples and covered the synthetic contract in tests/test_github_bridge.py. The simulator uses only built-in fixtures, an in-memory queue and virtual time. No project telemetry or external transport is connected.
+
+AGY approved the synthetic scope with no blockers. Codex applied the optional explicit action check. A real client still requires separate authentication and redirect evidence before any network activation.
+
+- python -B -m unittest discover -s tests -p test_github_bridge.py passed 11/11.
+- python -B -m unittest discover -s tests passed 76/76 in 32.052 seconds.
+- PowerShell bridge preview --budget 12 produced nine messages. Simulations produced eight new posts for duplicate, zero for public and redirect-same-host, three offline attempts and manual_review after one uncertain post. All were synthetic.
+- git diff --check passed. No hook, guardrail or release changes.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize increment 4, external archiving and safe session closure. Neither cleanup nor live publication is authorized.
+
+## Increment 2 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+The human authorized increment 2. Codex implemented local opt-in telemetry, run and participant identity, guarded SQLite adoption with backup, the v1 event contract and tests. See orchestrator/README.md for operator steps. No real project was migrated.
+
+AGY returned changes_requested on attribution, opt-in isolation, roster consistency, backup failure handling and retry validation. Codex addressed all five and added regression tests. AGY approved increment 2. Codex removed one redundant conditional noted in the final review.
+
+- python -B -m unittest discover -s tests -p test_telemetry.py passed 17/17.
+- python -B -m unittest discover -s tests passed 65/65 in 34.709 seconds, no skips.
+- A separate-process CLI smoke test in a disposable home produced six ordered facts from adoption through task completion. Repeating one progress request returned the original ID. Zero quarantined facts.
+- git diff --check passed. git worktree list showed one tree on main at d667435. HEAD...@{upstream} counts were 3 and 0. All edits remain local.
+
+Open limits include operator-confirmed client shutdown, a private state directory and one state home per repository. The roster identifies assigned responsibility, not authenticated authorship. No external transport, closure or removal was added.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize increment 3, an offline simulator with synthetic events only.
+
+## Increment 1 handoff
+
+Actor: codex · Role: test-lead · Date: 2026-12-30
+
+AGY approved ADR-007 revision 3 for local work and recommended the revised sequence in docs/plans/session-lifecycle.md. Human conditional authorization covered only offline inspection. Codex implemented session inspect before Store, added an optional reader to Worktree.find, documented usage and added tests.
+
+AGY implementation review initially requested changes. Codex applied offline Git settings to both identity checks, required a branch-bound SHA and tested legacy CLI integration, including Windows encoding differences. AGY final verdict **approved**, no remaining blockers for trusted local repositories.
+
+- python -B -m unittest discover -s tests -p test_lifecycle.py passed 10/10.
+- python -B -m unittest discover -s tests passed 48/48, no skips.
+- python -B -m orchestrator session inspect returned 3, indeterminate, keep_worktree, main d667435, ahead 3 and behind 0. No default runtime, fresh remote proof or participant verification.
+- git diff --check passed. One worktree. No guardrail, hook or release changes.
+
+Next Recommended Action — human (release-approver) to decide whether to authorize local telemetry with session identity and migration tests. No real transport, closure or cleanup authorized.
+
+## Earlier planning handoff
+
+Actor: codex · Role: planner · Date: 2026-12-30
+
+Plan only. See docs/adr/007-session-lifecycle.md and docs/plans/session-lifecycle.md. git status -sb showed main ahead 3 after switching from fix/agy-windows-hooks-and-prose-review at the same SHA. git worktree list showed one tree. git ls-remote confirmed origin/main at 187c7ad. No runtime tests or release actions.
+
+AGY returned changes_requested on drafts 1 and 2. Draft 3 separates live transport from local acceptance and details trigger rollback. git diff --check passed.
+
+Next Recommended Action — agy (reviewer) to verify revision 3, especially legacy writes and HTTP redirects. Human approval required before implementation. Retention and publication budgets remain open.
+
+## Previous goal and handoffs
 
 Design and validate the v1 architecture for **`e-ai-accelerator`** — a full-stack end-to-end software-house multi-agent operating model (`agy`, `codex`, extensible `copilot`) covering TypeScript/React/Next.js/Node.js, Python/FastAPI/AI, PostgreSQL/Supabase/SQLite migrations, and Docker/GitHub Actions CI-CD, with zero ABAP/SAP ADT dependencies.
 

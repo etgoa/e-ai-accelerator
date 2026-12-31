@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "session_id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "repository": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
+    },
+    "type": {
+      "enum": [
+        "session.started",
+        "session.progress",
+        "task.completed",
+        "handoff.requested",
+        "review.completed",
+        "session.blocked",
+        "human.approval_required",
+        "session.completed",
+        "session.archived"
+      ]
+    },
+    "actor": {
+      "enum": [
+        "agy",
+        "codex",
+        "copilot",
+        "human"
+      ]
+    },
+    "role": {
+      "enum": [
+        "architect",
+        "planner",
+        "implementer",
+        "test-lead",
+        "reviewer",
+        "release-approver"
+      ]
+    },
+    "status": {
+      "enum": [
+        "archived",
+        "awaiting_human",
+        "awaiting_review",
+        "blocked",
+        "changes_requested",
+        "done",
+        "in_progress",
+        "open",
+        "review_complete"
+      ]
+    },
+    "issue_id": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
+    },
+    "commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "review_verdict": {
+      "enum": [
+        "approved",
+        "changes_requested"
+      ]
+    },
+    "test_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "failed",
+        "skipped"
+      ],
+      "properties": {
+        "passed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "task_blocked",
+          "handoff_conflict"
+        ]
+      }
+    },
+    "next_action": {
+      "enum": [
+        "review",
+        "await_human",
+        "investigate"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "session_id",
+    "repository",
+    "timestamp",
+    "seq",
+    "type",
+    "actor",
+    "role",
+    "status"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "type": {
+          "const": "session.started"
+        },
+        "status": {
+          "const": "open"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": []
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "session.progress"
+        },
+        "status": {
+          "const": "in_progress"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": []
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "task.completed"
+        },
+        "status": {
+          "const": "done"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": []
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "handoff.requested"
+        },
+        "status": {
+          "const": "awaiting_review"
+        },
+        "next_action": {
+          "const": "review"
+        },
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": [
+        "next_action"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "review.completed"
+        },
+        "status": {
+          "const": "review_complete"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": {
+          "const": "approved"
+        }
+      },
+      "required": [
+        "review_verdict"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "review.completed"
+        },
+        "status": {
+          "const": "changes_requested"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": {
+          "const": "changes_requested"
+        }
+      },
+      "required": [
+        "review_verdict"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "session.blocked"
+        },
+        "status": {
+          "const": "blocked"
+        },
+        "next_action": {
+          "const": "investigate"
+        },
+        "review_verdict": false
+      },
+      "required": [
+        "next_action",
+        "blockers"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "human.approval_required"
+        },
+        "status": {
+          "const": "awaiting_human"
+        },
+        "next_action": {
+          "const": "await_human"
+        },
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": [
+        "next_action"
+      ]
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "session.completed"
+        },
+        "status": {
+          "const": "done"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": []
+    },
+    {
+      "properties": {
+        "type": {
+          "const": "session.archived"
+        },
+        "status": {
+          "const": "archived"
+        },
+        "next_action": false,
+        "blockers": false,
+        "review_verdict": false
+      },
+      "required": []
+    }
+  ]
+}

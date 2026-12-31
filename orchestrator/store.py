@@ -15,12 +15,24 @@ class Conflict(RuntimeError):
 
 class Store:
     def __init__(self, path):
+        self.path = path.absolute()
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA busy_timeout = 5000")
+        from .telemetry_db import version
+
+        self.db.execute("PRAGMA trusted_schema=OFF")
+        try:
+            migrated = version(self.db)
+        except BaseException:
+            self.db.close()
+            raise
+        self.db.create_collation("e_ai_writer_v1", lambda a, b: (a > b) - (a < b))
         self.db.execute("PRAGMA journal_mode = WAL")
         self.db.execute("PRAGMA foreign_keys = ON")
+        if migrated:
+            return
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS sessions (
                 worktree TEXT PRIMARY KEY, roster TEXT NOT NULL
@@ -47,6 +59,8 @@ class Store:
     def write(self):
         self.db.execute("BEGIN IMMEDIATE")
         try:
+            from .telemetry_db import version
+            version(self.db)
             yield
             self.db.commit()
         except BaseException:
@@ -54,10 +68,14 @@ class Store:
             raise
 
     def event(self, worktree, event, task=None):
-        self.db.execute(
+        cursor = self.db.execute(
             "INSERT INTO events(worktree,event,task,created) VALUES(?,?,?,?)",
             (worktree, event, task, time.time()),
         )
+
+        if self.db.execute("PRAGMA user_version").fetchone()[0]:
+            from .telemetry import record
+            record(self, worktree, event, task, cursor.lastrowid)
 
     def task(self, worktree, task_id):
         row = self.db.execute(
@@ -94,7 +112,12 @@ class Store:
             return attempt
 
     def heartbeat(self, worktree, attempt, duration=300):
-        self._active_update(worktree, attempt, "expires=?", (time.time() + duration,))
+        with self.write():
+            self._active_update(worktree, attempt, "expires=?", (time.time() + duration,))
+            if self.db.execute("PRAGMA user_version").fetchone()[0]:
+                self.db.execute("UPDATE participants SET heartbeat=? WHERE instance=? AND run_id IN "
+                                "(SELECT id FROM runs WHERE worktree=?)",
+                                (time.time(), attempt.id, worktree))
 
     def _active_update(self, worktree, attempt, assignment, values):
         result = self.db.execute(
@@ -124,5 +147,9 @@ class Store:
                 (target, worktree, task_id, current),
             ).rowcount != 1:
                 raise Conflict(f"Expected task state {current}")
+            if current == "awaiting_review" and target in ("done", "queued"):
+                if (self.db.execute("PRAGMA user_version").fetchone()[0]
+                        and self.db.execute("SELECT 1 FROM runs WHERE worktree=?", (worktree,)).fetchone()):
+                    self.event(worktree, "review_approved" if target == "done" else "review_rejected", task_id)
             self.event(worktree, target, task_id)
 
