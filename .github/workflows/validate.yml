@@ -1,0 +1,63 @@
+name: Validate
+
+on:
+  push:
+    branches: [main, "fix/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Python test suite
+        run: python -B -m unittest discover -s tests
+
+      - name: Run synthetic GitHub qualification
+        run: python -B -m orchestrator github qualify
+
+      - name: Test issuer configuration
+        run: node --test scripts/github_app_config.test.mjs
+
+      - name: Check Node issuer syntax
+        run: node --check scripts/github_app_6a1_issuer.mjs
+
+      - name: Validate example config JSON
+        run: python -m json.tool scripts/github-6a-config.example.json
+
+      - name: Check PowerShell runner syntax
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD "scripts/verify_github_pr_6a1.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List
+            exit 1
+          }

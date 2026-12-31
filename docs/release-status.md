@@ -13,6 +13,7 @@ GitHub read qualification. See the [6A.2 implementation plan](plans/6a2-release-
 - Synthetic GitHub transport qualification
 - Fixed-host, read-only verification of a selected repository and merged PR
 - A configurable local GitHub App token issuer
+- Linux and Windows CI for local tests and synthetic qualification
 - Public quick-start, sessions, security, and GitHub read documentation
 
 ### Limits

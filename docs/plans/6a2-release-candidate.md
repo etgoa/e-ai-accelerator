@@ -16,6 +16,8 @@ prepare public documentation without publishing or enabling write access.
   verifier.
 - Add public documentation source under docs/ for quick start, sessions,
   security, and read qualification.
+- Add CI on Linux and Windows for the Python suite, synthetic GitHub
+  qualification, issuer config tests, and file format checks.
 - Use GitHub Pages' built-in Jekyll support from the docs directory, with
   publication left for a later human-reviewed step.
 
@@ -26,6 +28,7 @@ prepare public documentation without publishing or enabling write access.
 - Node source passes syntax checking without executing the issuer.
 - Existing 6A tests, full suite, synthetic qualify, docs link checks, and
   whitespace checks pass after the final edit.
+- CI workflow YAML parses locally and uses read-only repository permissions.
 - The public Pages source contains no personal paths, private target IDs, keys,
   tokens, or live-only evidence.
 - No live request, push, Pages enablement, publication, 6B, or lifecycle
