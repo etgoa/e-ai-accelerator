@@ -3,7 +3,7 @@
 ## Handoff Header
 
 - **Session ID:** `shared-context-discovery-2026-12-31` (previously `lifecycle-2026-12-30`, `bootstrap-2026-12-03`)
-- **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (based on `main`)
+- **Branch / HEAD State:** `feat/sc2-context-reconcile` at `d9bbe0e` (based on `docs/shared-context-orchestration`)
 - **Worktree:** `C:\Users\Thiago Oliveira\git\e-ai-accelerator`
 - **Last Actor:** `agy`
 - **Last Role:** `planner`
@@ -16,10 +16,146 @@
 | :--- | :--- | :--- |
 | `architect` | `agy` | Authored v1 architecture and Shared Context / Intelligent Orchestration discovery (ADR-009, ADR-010) |
 | `planner` | `agy` (SC-1..SC-6), `codex` (lifecycle) | Produced [shared-context-and-orchestration.md](./docs/plans/shared-context-and-orchestration.md) and [v1-implementation-plan.md](./docs/plans/v1-implementation-plan.md) (`v1.5`) |
-| `reviewer` | `copilot` / `codex` (SC-1..SC-6) / `agy` (Phase 2) | SC-1 review complete (Codex 152/152 full suite, Copilot 66/66 targeted); accepted by human |
-| `implementer` | `agy` (SC-1, done; 6A.1) / `codex` (other Phase 2) | SC-1 approved by human; no further increment started |
-| `test-lead` | `copilot` (SC-1) / `agy` (Phase 1) / `codex` (Phase 2) | 66 targeted tests passed after clearing injected `GIT_*` overrides; synthetic branch redaction confirmed |
-| `release-approver` | `human` | Approved SC-1 on `2026-12-31`; retains commit/push/merge/next-increment approval |
+| `reviewer` | `copilot` / `codex` (SC-1..SC-6) / `agy` (Phase 2) | SC-1 merged (PR #4 `f9a5b9f`). SC-2 review complete (Codex 160/160, Copilot 74/74); accepted by human |
+| `implementer` | `agy` (SC-1, SC-2 done; 6A.1) / `codex` (other Phase 2) | SC-2 approved by human on `feat/sc2-context-reconcile`; uncommitted pending release decision |
+| `test-lead` | `copilot` (SC-1, SC-2) / `agy` (Phase 1) / `codex` (Phase 2) | SC-1 66/66 targeted; SC-2 74/74 targeted green |
+| `release-approver` | `human` | Approved SC-1 and SC-2 on `2026-12-31`; retains commit/push/merge/next-increment approval |
+
+## SC-2 acceptance recorded
+
+- **Actor:** `agy`
+- **Role:** `planner`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `feat/sc2-context-reconcile` at `d9bbe0e` (uncommitted local edits; `d9bbe0e` is already merged into `origin/main` at `f9a5b9f` via PR #4)
+- **Status:** `done`
+
+The `release-approver` (`human`) explicitly approved SC-2 after `copilot`'s revalidation (74/74 targeted tests, exit 0 `context reconcile`, no lock) and `codex`'s independent re-review (`review_complete`, 160/160 full Python suite, active WAL returning `incomplete` / exit 3 with null counts and null snapshot hash, masked branch/roster drift detected without leaking synthetic values).
+
+No commit, push, merge, deploy, or next increment (SC-3 / SC-4) was started automatically.
+
+Next Recommended Action: Target Role `release-approver`, Target Actor `human`, to decide on committing/pushing/opening a PR for `feat/sc2-context-reconcile` against `main` (`f9a5b9f`), and whether to approve ADR-010 for SC-4 or start SC-3 (with optional `model_recommendation`).
+
+## SC-2 independent re-review
+
+Actor: codex · Role: reviewer · Date: 2026-12-31
+
+**Verdict:** `review_complete` on `feat/sc2-context-reconcile` at `d9bbe0e`, including uncommitted SC-2 changes. Both previous findings are resolved.
+
+- With inherited `GIT_*` cleared in the child process, `python -B -m unittest discover -s tests -v` passed 160/160 in 220.640s, including all 74 targeted tests. CI and separate E2E suites were not run.
+- In a temporary repository, the CLI reported one pending sync before and after an active SQLite WAL connection. During the connection it returned `incomplete` (exit 3), null runtime counts and null snapshot hash. Concurrent branch drift still returned exit 2 with the runtime warning. The CLI detected masked branch and roster differences without printing the synthetic values.
+- On this worktree, `context reconcile --expected-snapshot-hash` matched the JSON bootstrap hash, returned `clean` with no findings and created no lock. Warnings were `decisions_file_absent`, `roster_shared_roles` and `runtime_missing`.
+
+**Next Recommended Action:** Human release-approver to decide whether to accept SC-2. No release action taken.
+
+## SC-2 Codex Review Fix Handoff
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `feat/sc2-context-reconcile` at `d9bbe0e` (uncommitted local edits)
+- **Status:** `awaiting_review`
+
+Closed both blocking findings from `codex`'s independent SC-2 review without changing scope, branch, commits, or global configuration:
+
+1. **Unreadable runtime / active WAL:** kept the refusal to open SQLite when `-wal`/`-shm`/`-journal` sidecars exist. Separated unreadable runtime states (`runtime_unavailable`, `runtime_changed`, `unknown_schema`) from optional absent runtime (`runtime_missing`): `reconcile_context` now returns `status: "incomplete"` (CLI exit `3` when no drift findings exist), sets `counts.open_tasks`, `counts.pending_handoff_sync`, and `snapshot_hash` to `null`, and adds remediation entries in `recommended_actions`.
+2. **Pre-redaction identity comparison:** added SHA-256 `branch_digest` and `roster_digest` fields on `HandoffContext` and `roster_digest` on `RuntimeContext` (computed over raw values prior to `redact_text`, without retaining raw text in dataclasses). `reconcile_context` and `_assemble_snapshot_state` compare digests so masked divergences like `TOKEN=alpha` vs. `TOKEN=beta` still emit `handoff_revision_drift` or `roster_mismatch`, while all serialized output remains redacted.
+3. **Regression tests:** added `test_active_wal_connection_returns_incomplete_nonzero_and_null_counts` and `test_masked_branch_and_roster_drift_detected_without_leaking_secrets`, and tightened `test_reconcile_strictly_read_only_no_lock_no_mutation` in `tests/test_context_reconcile.py`.
+
+Verification results (after final edit):
+
+- `python -B -m unittest discover -s tests -p test_context_reconcile.py -v` — 8/8 passed (5.444s).
+- `python -B -m unittest discover -s tests -p test_context_store.py -v` — 17/17 passed (9.735s).
+- `python -B -m unittest discover -s tests -p test_repo_integrity.py -v` — 5/5 passed (0.146s).
+- `python -B -m unittest discover -s tests -p test_orchestrator.py -v` — 17/17 passed (6.582s).
+- `python -B -m unittest discover -s tests -p test_lifecycle.py -v` — 10/10 passed (15.635s).
+- `python -B -m unittest discover -s tests -p test_telemetry.py -v` — 17/17 passed (18.615s).
+- `python -B -m orchestrator --project . context reconcile` — exit 0, `status: clean`, `read_only: true`, `findings: []`, `.git/e-ai-handoff.lock` absent.
+- `git diff --check` — passed (normal CRLF/LF warnings on Windows).
+
+Next Recommended Action: Target Role `test-lead` / `reviewer`, Target Actor `copilot` and `codex`, to verify both fixes and rerun targeted suites before the human release gate.
+
+## SC-2 Test-lead Revalidation (Copilot)
+
+- **Actor:** `copilot`
+- **Role:** `test-lead`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `feat/sc2-context-reconcile` at `d9bbe0e` (SC-2 edits uncommitted)
+- **Verdict:** `verified`; both Codex findings are covered and pass their regression tests. Ready for Codex re-review.
+- **Targeted tests:** After removing inherited `GIT_*` variables from each test process: `test_context_reconcile.py` 8/8, `test_context_store.py` 17/17, `test_repo_integrity.py` 5/5, `test_orchestrator.py` 17/17, `test_lifecycle.py` 10/10, and `test_telemetry.py` 17/17, 74 total passed. The added cases confirm incomplete/nonzero status for unreadable active WAL state and detection of masked branch/roster drift without leaking synthetic values.
+- **CLI smoke:** `python -B -m orchestrator --project . context reconcile` exited 0 with `status: clean`, `read_only: true`, and `findings: []`; warnings were `decisions_file_absent`, `roster_shared_roles`, and `runtime_missing`. `.git/e-ai-handoff.lock` was absent.
+- **Checks not run:** Full Python suite, CI, E2E, and migrations; SC-2 has no schema migration.
+- **Next Recommended Action:** Target Role `reviewer`, Target Actor `codex`, for independent re-review, then the human release-approver gate.
+
+## SC-2 independent review
+
+Actor: codex · Role: reviewer · Date: 2026-12-31
+
+**Verdict:** `changes_requested` on `feat/sc2-context-reconcile` at `d9bbe0e`, including uncommitted SC-2 changes.
+
+1. **Unreadable runtime returns success.** In a temporary repo with one pending sync, the CLI returned exit 2 and `pending_handoff_sync`. While a SQLite WAL connection was open, it returned exit 0, `clean`, zero pending and warning `runtime_unavailable`. Closing the connection restored the original finding. See `orchestrator/context_store.py:898,925-928,966`. Keep the refusal to read active WAL. Distinguish unavailable state from an absent optional database, return a nonzero incomplete result and avoid reporting unknown counts as zero.
+2. **Masking hides branch drift.** With synthetic Git branch `TOKEN=alpha` and handoff branch `TOKEN=beta` on the same commit, the CLI returned exit 0 and no findings. An unrelated branch name correctly returned exit 2. Both synthetic names become identical before comparison at `orchestrator/context_store.py:420,891,918`. Compare identities privately before masking and keep all output sanitized.
+
+With inherited `GIT_*` cleared in the child process, `python -B -m unittest discover -s tests -v` passed 158/158 in 168.449s, including the 72 targeted tests. Before this entry, `python -B -m orchestrator --project . context reconcile` returned `clean`, `read_only: true`, no findings and warnings `decisions_file_absent`, `roster_shared_roles`, `runtime_missing`. No handoff lock appeared. CI was not run.
+
+**Next Recommended Action:** AGY to address both cases with regression tests, then repeat independent review before the human gate.
+
+## Increment SC-2 handoff
+
+- **Actor:** `agy`
+- **Role:** `implementer`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `feat/sc2-context-reconcile` at `d9bbe0e` (uncommitted local edits; based on `docs/shared-context-orchestration` at `d9bbe0e`)
+- **Status:** `awaiting_review`
+
+Completed Step 1 (local commit of SC-1) and implemented Step 2 (SC-2 observational context reconciliation and post-compaction recovery protocol) on a dedicated branch. No `git push`, PR creation, merge, SQLite schema migration, guardrail change, or global config edit was performed.
+
+1. **SC-1 committed locally on `docs/shared-context-orchestration`:** commit `d9bbe0e` (`feat(context): add ADR-009/010, plan, and SC-1 read-only context store`, 9 files). Ready for human push/PR:
+   - `git push -u origin docs/shared-context-orchestration`
+2. **SC-2 files created/modified on `feat/sc2-context-reconcile`:**
+   - `orchestrator/context_store.py`: extracted `_assemble_snapshot_state` shared helper, added `_check_decision_conflicts`, `reconcile_context` (strictly observational, never calls `handoff.locked`, `handoff.reconcile`, `handoff.publish`, `Store`, or `lifecycle.inspect_session`), and `reconcile` branch in `command()`.
+   - `orchestrator/cli.py`: added `context reconcile` (`--expected-snapshot-hash`, `--budget-bytes`, `--scope`).
+   - `shared/ROLES_AND_HANDOFFS.md`: added section 7 describing post-compaction recovery, observational reconciliation, and explicit separation of `orchestrator handoff reconcile`.
+   - `skills/e-ai-session-handoff/SKILL.md`: added step 8 referencing `context bootstrap`/`snapshot` and `context reconcile`.
+   - `tests/test_context_reconcile.py`: unit test suite covering clean active handoff without registry, post-compaction recovery with `--expected-snapshot-hash`, all drift codes (`handoff_revision_drift`, `roster_mismatch`, `decision_registry_invalid`, `decision_conflict`, `snapshot_stale`, `pending_handoff_sync`, `unfinished_tasks`), malformed hash rejection, strict non-mutation + WAL sidecar refusal, header/roster/branch redaction, and `GIT_DIR` override refusal.
+
+Verification results (after final edit):
+
+- `python -B -m unittest discover -s tests -p test_context_reconcile.py -v` — 6/6 passed (4.425s).
+- `python -B -m unittest discover -s tests -p test_context_store.py -v` — 17/17 passed (16.519s).
+- `python -B -m unittest discover -s tests -p test_repo_integrity.py -v` — 5/5 passed (0.225s).
+- `python -B -m unittest discover -s tests -p test_orchestrator.py -v` — 17/17 passed (12.077s).
+- `python -B -m unittest discover -s tests -p test_lifecycle.py -v` — 10/10 passed (24.567s).
+- `python -B -m unittest discover -s tests -p test_telemetry.py -v` — 17/17 passed (22.706s).
+- `python -B -m orchestrator --project . context reconcile` — exit 0, `status: clean`, `read_only: true`, `findings: []`, `.git/e-ai-handoff.lock` absent.
+- `git diff --check` — passed (normal CRLF/LF warnings on Windows).
+
+SC-1 remote compatibility check (fetched `origin/main` at `cd9e5fd`):
+
+- `origin/main` advanced from `9595016` to `cd9e5fd` (PR #3, merge of `9483eab`), changing only `docs/quick-start.md`.
+- `docs/shared-context-orchestration` (`d9bbe0e`) changes 9 files (`SESSION-CONTEXT.md`, `orchestrator/cli.py`, `orchestrator/context_store.py`, `scripts/init_project.py`, `tests/test_context_store.py`, `docs/adr/009-shared-context-and-external-orchestration.md`, `docs/adr/010-intelligent-routing-and-model-budget-awareness.md`, `docs/contracts/decision-registry-v1.schema.json`, `docs/plans/shared-context-and-orchestration.md`) — disjoint from `docs/quick-start.md`, zero file overlap.
+- `docs/shared-context-orchestration` (`d9bbe0e`) is ready for human push and PR against `main` (`cd9e5fd`). No rebase/merge/push was run autonomously.
+
+Prioritization recorded by `human`:
+
+1. Integrate SC-1 first (`docs/shared-context-orchestration` `d9bbe0e` -> `main` `cd9e5fd`) under human push/merge control.
+2. After SC-1 integration, verify and review SC-2 (`feat/sc2-context-reconcile`, rebased onto post-SC-1 `main` if needed): `copilot` (`test-lead`) + `codex` (`reviewer`).
+3. SC-4 discovery (no implementation, no overlapping files) may be assigned to `copilot` CLI in an isolated task; SC-4 implementation remains gated on ADR-010 approval.
+
+Next Recommended Action: Target Role `test-lead`, Target Actor `copilot`, to verify SC-2 tests and read-only behavior, followed by independent `codex` review and the human release gate. Human can separately push `docs/shared-context-orchestration` (`d9bbe0e`) and open its PR.
+
+## SC-2 Test-lead Verification (Copilot)
+
+- **Actor:** `copilot`
+- **Role:** `test-lead`
+- **Date:** `2026-12-31`
+- **Branch / HEAD State:** `feat/sc2-context-reconcile` at `d9bbe0e` (SC-2 edits uncommitted)
+- **Verdict:** `verified`; targeted behavior and read-only boundary passed. Ready for independent Codex review.
+- **Merged base:** `gh pr view 4` reports PR #4 merged into `main` at `f9a5b9f`. Fetched `origin/main`; SC-2's base commit `d9bbe0e` is an ancestor (second parent) of the merge commit.
+- **Targeted tests:** After removing inherited `GIT_*` variables from each test process: `test_context_reconcile.py` 6/6, `test_context_store.py` 17/17, `test_repo_integrity.py` 5/5, `test_orchestrator.py` 17/17, `test_lifecycle.py` 10/10, and `test_telemetry.py` 17/17, 72 total passed.
+- **CLI smoke:** `python -B -m orchestrator --project . context reconcile` exited 0 with `status: clean`, `read_only: true`, and `findings: []`; warnings were `decisions_file_absent`, `roster_shared_roles`, and `runtime_missing`. `.git/e-ai-handoff.lock` was absent.
+- **Diff check:** `git diff --check` passed; Windows emitted only CRLF/LF normalization warnings.
+- **Checks not run:** Full Python suite, CI, E2E, and migrations; SC-2 has no schema migration.
+- **Next Recommended Action:** Target Role `reviewer`, Target Actor `codex`, for independent SC-2 review, followed by the human `release-approver` gate.
 
 ## SC-1 acceptance recorded
 
@@ -27,7 +163,7 @@
 - **Role:** `planner`
 - **Date:** `2026-12-31`
 - **Branch / HEAD State:** `docs/shared-context-orchestration` at `9595016` (uncommitted local edits)
-- **Status:** `done`
+- **Status:** `awaiting_review`
 
 The `release-approver` (`human`) explicitly approved SC-1 after `copilot`'s revalidation (66/66 targeted tests, exit 0 smoke probe, no lock) and `codex`'s independent re-review (`review_complete`, 152/152 full Python suite, synthetic header/roster/branch redaction confirmed before and after first commit, shared roles reported with `roster_shared_roles`).
 

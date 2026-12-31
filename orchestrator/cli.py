@@ -172,7 +172,7 @@ def parser():
     close.add_argument("--confirm-stopped", action="store_true", help="all clients and prior owner stopped")
     close.add_argument("--no-pr", action="store_true", help="operator confirms no PR applies")
     session.add_parser("inspect", help="offline read-only snapshot")
-    context = groups.add_parser("context", help="read-only project context bootstrap and snapshot")
+    context = groups.add_parser("context", help="read-only project context bootstrap, snapshot, and reconciliation")
     context_actions = context.add_subparsers(dest="action", required=True)
     for name in ("bootstrap", "snapshot"):
         sub = context_actions.add_parser(name)
@@ -183,6 +183,14 @@ def parser():
             default=None,
         )
         sub.add_argument("--format", choices=("json", "markdown"), default="json")
+    rec = context_actions.add_parser("reconcile")
+    rec.add_argument("--expected-snapshot-hash", default=None)
+    rec.add_argument("--budget-bytes", type=int, default=8192)
+    rec.add_argument(
+        "--scope",
+        choices=("architecture", "api", "data", "ui", "infra", "process", "product"),
+        default=None,
+    )
     reassign = session.add_parser("reassign")
     reassign.add_argument("role", choices=ROLES)
     reassign.add_argument("actor", choices=ACTORS)
